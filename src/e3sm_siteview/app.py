@@ -78,6 +78,7 @@ class E3smSiteView(TrameApp):
                         ctx_name="views_container",
                         theme=("siteview_dockview_theme",),
                         ready=self._on_dock_ready,
+                        active_panel="siteview_active_panel = $event",
                     )
                     LoadingOverlay()
                 footer.TimeControls()
@@ -93,6 +94,7 @@ class E3smSiteView(TrameApp):
         if self.ctx.setup.data_loaded:
             for viewer in self.ctx.viewers.values():
                 viewer.show_panel()
+            self.ctx.views_container.active_panel(self.state.siteview_active_panel)
 
     def _on_page_change(self, active_page):
         if (

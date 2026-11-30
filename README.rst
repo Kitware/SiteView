@@ -82,7 +82,8 @@ State files
 Once the data is loaded, *Export state* in the header menu saves the analysis to a ``siteview-state.json`` file:
 the site and region, the loaded fields, the time step, the 3D view layers and their settings, the charts, the colormaps and the camera.
 *Import state*, in the same menu or in the welcome dialog, restores it.
-The fields are matched by name and the colormaps by data file order, so a state file also applies to other data files holding the same fields.
+The fields are matched by name, so a state file also applies to other data files holding the same fields.
+The data file being viewed is saved with its colormaps: importing shows it again and applies its colormaps to all the data files.
 
 A state file can also be restored at startup. Its data files are loaded unless ``--cf`` or ``--df`` is given:
 

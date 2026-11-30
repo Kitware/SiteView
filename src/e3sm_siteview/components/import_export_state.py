@@ -51,11 +51,18 @@ class ImportExportState(TrameComponent):
             self.ctrl.on_server_ready.add_task(
                 lambda **_: self.import_state(options.state)
             )
+        # Dock panel of the data file being viewed, set by the DockView
+        self.state.siteview_active_panel = None
 
     @trigger("siteview_export_state")
     def export_state(self):
         """State file content of the current analysis"""
         setup = self.ctx.setup
+        viewers = list(self.ctx.viewers.values())
+        active_viewer = next(
+            (v for v in viewers if v.template_name == self.state.siteview_active_panel),
+            viewers[0],
+        )
         return json.dumps(
             {
                 "origin": {
@@ -71,14 +78,11 @@ class ImportExportState(TrameComponent):
                     if v.selected
                 ],
                 "settings": setup.get_settings(),
-                # One entry per data file, in the "files" order
-                "colormaps": [
-                    {
-                        layer: {k: getattr(colormap, k) for k in COLORMAP_KEYS}
-                        for layer, colormap in viewer.colormaps.items()
-                    }
-                    for viewer in self.ctx.viewers.values()
-                ],
+                "active_panel": active_viewer.template_name,
+                "colormaps": {
+                    layer: {k: getattr(colormap, k) for k in COLORMAP_KEYS}
+                    for layer, colormap in active_viewer.colormaps.items()
+                },
                 "camera": get_camera_state(),
             },
             indent=2,
@@ -99,6 +103,7 @@ class ImportExportState(TrameComponent):
         site = {k: content["site"][k] for k in SITE_KEYS}
         fields = set(content["fields"])
         settings = content["settings"]
+        active_panel = content["active_panel"]
         colormaps = content["colormaps"]
         camera = content["camera"]
 
@@ -119,10 +124,8 @@ class ImportExportState(TrameComponent):
                 self._load_analyses()
 
             setup.set_settings(settings)
-            for viewer, layers in zip(
-                self.ctx.viewers.values(), colormaps, strict=False
-            ):
-                for layer, values in layers.items():
+            for viewer in self.ctx.viewers.values():
+                for layer, values in colormaps.items():
                     colormap = viewer.colormaps[layer]
                     # Entering or leaving diverging mode resets the range and
                     # log scale: switch it, let its watcher run, then restore
@@ -134,6 +137,12 @@ class ImportExportState(TrameComponent):
             self.ctrl.apply_find_data()
             set_camera_state(camera)
             self.ctrl.render()
+
+            # Show the data file that was viewed, once the panels are added
+            await self.server.network_completion
+            with self.state:
+                self.state.siteview_active_panel = active_panel
+            self.ctx.views_container.active_panel(active_panel)
         finally:
             with self.state:
                 self.state.siteview_loading = ""
