@@ -2,6 +2,25 @@
 
 <!-- version list -->
 
+## v1.4.0 (2026-12-09)
+
+### Bug Fixes
+
+- **analysis**: Rename _id to _analysis_id
+  ([`544ed49`](https://github.com/Kitware/SiteView/commit/544ed4982455fa105d9c29a50d59f7bef710765e))
+
+- **paraview**: Remove dead paraview code from _sm_compat.py
+  ([`0f88403`](https://github.com/Kitware/SiteView/commit/0f8840319f5b27bdc95cd52b275b9d5b39ed840f))
+
+- **ui**: Add placeholder for chart's variable select
+  ([`af378bf`](https://github.com/Kitware/SiteView/commit/af378bf469575a539c9944bec85299f5fb3922d3))
+
+### Features
+
+- Make vertical scale slider adaptively grow
+  ([`7f627ea`](https://github.com/Kitware/SiteView/commit/7f627eaa1695d79974be403d44dac97ed9a2e7fb))
+
+
 ## v1.3.2 (2026-10-14)
 
 ### Bug Fixes
