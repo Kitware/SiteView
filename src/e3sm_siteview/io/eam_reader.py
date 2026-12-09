@@ -1,9 +1,9 @@
 """EAM column-profile and 2D-mesh VTK sources.
 
 Vendored from QuickView for SiteView (pure VTK, no ParaView). ParaView-only
-decorators/prints are supplied by the paraview-optional shim in ``_sm_compat``,
-so in a pure-VTK app the classes are configured directly via their ``Set*``
-methods and wired with ``SetInputConnection`` / ``Update``.
+decorators/prints are no-ops from ``_sm_compat``, so the classes are configured
+directly via their ``Set*`` methods and wired with ``SetInputConnection`` /
+``Update``.
 """
 import json
 

@@ -1,55 +1,54 @@
-"""ParaView-optional compatibility shim.
+"""No-op stand-ins for ParaView's server-manager decorators.
 
 QuickView loads these algorithms as ParaView plugins, where ``smproxy`` /
 ``smproperty`` / ``smdomain`` register server-manager proxies and expose the
-``Set*`` methods to the GUI. SiteView runs pure VTK with no ParaView, so here
-those decorators degrade to no-ops and the classes are configured directly
-(call the ``Set*`` methods, wire with ``SetInputConnection`` / ``Update``).
+``Set*`` methods to the GUI. SiteView runs pure VTK, so here those decorators
+are no-ops and the classes are configured directly (call the ``Set*`` methods,
+wire with ``SetInputConnection`` / ``Update``).
+
+ParaView's own decorators are not used even when ParaView is installed (e.g. in
+an environment shared with QuickView): they replace each class with a function,
+which cannot be subclassed (``EAMSurfaceSource(EAMColumnSource)``).
 """
 import sys
 
-try:  # ParaView present (e.g. running inside pvpython)
-    from paraview import print_error, print_warning
-    from paraview.util.vtkAlgorithm import smdomain, smproperty, smproxy
 
-    HAS_PARAVIEW = True
-except ImportError:  # pure VTK (SiteView)
-    HAS_PARAVIEW = False
+def print_error(*args):
+    print(*args, file=sys.stderr)
 
-    def print_error(*args):
-        print(*args, file=sys.stderr)
 
-    def print_warning(*args):
-        print(*args, file=sys.stderr)
+def print_warning(*args):
+    print(*args, file=sys.stderr)
 
-    class _NoOp:
-        """No-op stand-in for a server-manager decorator namespace.
 
-        Handles every shape the plugins use: ``@smproxy.filter()``,
-        ``@smproxy.source(name=...)``, ``@smproperty.xml("...")``,
-        ``@smproperty.input(name=..., port_index=1)``,
-        ``@smdomain.datatype(dataTypes=[...])`` and method decorators such as
-        ``@smproperty.dataarrayselection(name=...)``.
-        """
+class _NoOp:
+    """No-op stand-in for a server-manager decorator namespace.
 
-        def __getattr__(self, _name):
-            return self
+    Handles every shape the plugins use: ``@smproxy.filter()``,
+    ``@smproxy.source(name=...)``, ``@smproperty.xml("...")``,
+    ``@smproperty.input(name=..., port_index=1)``,
+    ``@smdomain.datatype(dataTypes=[...])`` and method decorators such as
+    ``@smproperty.dataarrayselection(name=...)``.
+    """
 
-        def __call__(self, *args, **kwargs):
-            # @dec applied directly to a class/function
-            if len(args) == 1 and not kwargs and callable(args[0]):
-                return args[0]
+    def __getattr__(self, _name):
+        return self
 
-            # @dec(...) -> return a passthrough decorator
-            def _passthrough(obj):
-                return obj
+    def __call__(self, *args, **kwargs):
+        # @dec applied directly to a class/function
+        if len(args) == 1 and not kwargs and callable(args[0]):
+            return args[0]
 
-            return _passthrough
+        # @dec(...) -> return a passthrough decorator
+        def _passthrough(obj):
+            return obj
 
-    smproxy = smproperty = smdomain = _NoOp()
+        return _passthrough
+
+
+smproxy = smproperty = smdomain = _NoOp()
 
 __all__ = [
-    "HAS_PARAVIEW",
     "print_error",
     "print_warning",
     "smdomain",

@@ -1,7 +1,7 @@
 """EAMColumnVolume filter (3D column grid from mesh + profile table).
 
 Vendored from QuickView for SiteView (pure VTK). See ``_sm_compat`` for the
-paraview-optional decorator shim.
+no-op ParaView decorators.
 """
 import numpy as np
 from vtkmodules.util import numpy_support, vtkConstants
