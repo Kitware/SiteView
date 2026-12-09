@@ -29,7 +29,7 @@ def min_max(array, min_value, max_value):
 class CellTimeChart(TrameComponent):
     def __init__(self, server, column_reader, surface_reader=None):
         super().__init__(server)
-        self._id = next(ANALYSIS_ID)
+        self._analysis_id = next(ANALYSIS_ID)
         self._subscriptions = []
 
         self.columns = column_reader
@@ -46,7 +46,7 @@ class CellTimeChart(TrameComponent):
 
     @property
     def name(self):
-        return self._id
+        return self._analysis_id
 
     def refresh_data(self):
         self._compute_line_plots()

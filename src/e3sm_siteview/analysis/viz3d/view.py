@@ -30,7 +30,7 @@ class Viz3D(
 ):
     def __init__(self, server, column_reader, surface_reader=None):
         super().__init__(server)
-        self._id = next(ANALYSIS_ID)
+        self._analysis_id = next(ANALYSIS_ID)
         self.view_handler = None
         self._find_data_valid = False
         self._histogram_key = None
@@ -69,7 +69,7 @@ class Viz3D(
 
     @property
     def name(self):
-        return self._id
+        return self._analysis_id
 
     def refresh_data(self):
         self._on_surface_color_by_change(self.ctx.setup.surface.color_by)

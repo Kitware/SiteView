@@ -20,7 +20,7 @@ NAME = "columnHeatMap"
 class ColumnHeatMap(TrameComponent):
     def __init__(self, server, column_reader, surface_reader=None):
         super().__init__(server)
-        self._id = next(ANALYSIS_ID)
+        self._analysis_id = next(ANALYSIS_ID)
         self._subscriptions = []
 
         self.columns = column_reader
@@ -36,7 +36,7 @@ class ColumnHeatMap(TrameComponent):
 
     @property
     def name(self):
-        return self._id
+        return self._analysis_id
 
     def _subscribe(self, obj, watch, callback, eager=False, sync=False):
         self._subscriptions.append(obj.watch(watch, callback, eager=eager, sync=sync))
