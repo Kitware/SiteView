@@ -70,7 +70,9 @@ class CellTimeChart(TrameComponent):
             self.ctx.setup.line_chart, ["fields", "columns"], self._compute_line_plots
         )
         self._subscribe(self.ctx.setup.hslice, ["altitude"], self._compute_line_plots)
-        self._subscribe(self.ctx.setup, ["time_index"], self._compute_line_plots)
+        self._subscribe(
+            self.ctx.setup, ["time_index", "time_range"], self._compute_line_plots
+        )
 
     def unbind_reactivity(self):
         while self._subscriptions:
@@ -81,6 +83,7 @@ class CellTimeChart(TrameComponent):
         col_ids = self.ctx.setup.line_chart.columns
         altitude_idx = self.ctx.setup.hslice.altitude
         time_idx = self.ctx.setup.time_index
+        start, end = self.ctx.setup.time_range
         self.ctx.setup.line_chart.results = []
 
         if not fields or not col_ids:
@@ -105,7 +108,7 @@ class CellTimeChart(TrameComponent):
             readers.append((reader, reader_fields, has_levels))
 
         data = {field: {} for field in fields}
-        for t in range(self.ctx.setup.time_index_max + 1):
+        for t in range(start, end + 1):
             for reader, reader_fields, has_levels in readers:
                 reader.SetSlicing(json.dumps({"time": t}))
                 reader.Update()
@@ -120,7 +123,7 @@ class CellTimeChart(TrameComponent):
                         data[field].setdefault(col_id, []).append(value)
 
         labels = {item["value"]: item["title"] for item in self.ctx.setup.col_items}
-        time_labels = self._time_labels()
+        time_labels = self._time_labels()[start : end + 1]
 
         # Only label a handful of time steps to keep the axis readable
         tick_step = max(1, len(time_labels) // 6)
@@ -151,9 +154,9 @@ class CellTimeChart(TrameComponent):
             # Add time vertical line
             fig.add_shape(
                 type="line",
-                x0=time_labels[time_idx],
+                x0=time_labels[time_idx - start],
                 y0=y0,
-                x1=time_labels[time_idx],
+                x1=time_labels[time_idx - start],
                 y1=y1,
                 line={
                     "width": 1,

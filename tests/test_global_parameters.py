@@ -92,11 +92,24 @@ def test_time_values_update(setup):
     setup.time_index = 2
     setup.time_values = [0, 1]
     assert setup.time_index_max == 1
+    assert setup.time_range == [0, 1]
     assert setup.time_index == 1
     assert setup.time_value == 1
     setup.time_values = []
     assert setup.time_index_max == 0
     assert setup.time_value == 0
+
+
+def test_time_crop(setup):
+    setup.time_index = 2
+    setup.time_crop = True
+    setup.time_range = [0, 1]
+    # The time step stays within the range
+    assert setup.time_index == 1
+    assert setup.time_value == 1
+    # Showing all the time steps again
+    setup.time_crop = False
+    assert setup.time_range == [0, 2]
 
 
 def test_zscale_fit_range(setup):
@@ -115,6 +128,7 @@ def test_zscale_fit_range(setup):
 
 def test_settings_round_trip(setup):
     setup.time_index = 2
+    setup.update(time_crop=True, time_range=[1, 2])
     setup.active_viz = ["volume", "histogram"]
     setup.histogram.update(range=(0.2, 1.0), snap_min=None)
     setup.column.altitude_range = (1, 3)
@@ -122,6 +136,7 @@ def test_settings_round_trip(setup):
     # As read from a state file
     settings = json.loads(json.dumps(setup.get_settings()))
 
+    setup.time_crop = False
     setup.time_index = 0
     setup.active_viz = []
     setup.histogram.update(range=(0, 1), snap_min=0)
@@ -132,6 +147,13 @@ def test_settings_round_trip(setup):
     assert json.loads(json.dumps(setup.get_settings())) == settings
     # Watchers ran
     assert setup.time_value == 2
+
+
+def test_set_settings_time_crop(setup):
+    # The saved time step is outside of the current range
+    setup.update(time_crop=True, time_range=[0, 0])
+    setup.set_settings({"time_index": 2, "time_crop": True, "time_range": [1, 2]})
+    assert setup.time_index == 2
 
 
 def test_set_settings_keeps_missing(setup):

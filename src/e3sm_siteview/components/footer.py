@@ -20,7 +20,7 @@ class TimeControls(v4.VFooter):
                     variant="text",
                     density="comfortable",
                     classes="rounded",
-                    click="controls.time_index = 0",
+                    click="controls.time_index = controls.time_range[0]",
                 )
                 TooltipButton(
                     "'Previous time step (←)'",
@@ -28,7 +28,7 @@ class TimeControls(v4.VFooter):
                     variant="text",
                     density="comfortable",
                     classes="rounded",
-                    click="controls.time_index > 0 && controls.time_index--",
+                    click="controls.time_index > controls.time_range[0] && controls.time_index--",
                 )
                 TooltipButton(
                     "controls.time_animating ? 'Pause animation (Space)' : 'Play animation (Space)'",
@@ -45,7 +45,7 @@ class TimeControls(v4.VFooter):
                     variant="text",
                     density="comfortable",
                     classes="rounded",
-                    click="controls.time_index < controls.time_index_max && controls.time_index++",
+                    click="controls.time_index < controls.time_range[1] && controls.time_index++",
                 )
                 TooltipButton(
                     "'Last time step'",
@@ -53,7 +53,7 @@ class TimeControls(v4.VFooter):
                     variant="text",
                     density="comfortable",
                     classes="rounded",
-                    click="controls.time_index = controls.time_index_max",
+                    click="controls.time_index = controls.time_range[1]",
                 )
 
             html.Div(
@@ -62,13 +62,40 @@ class TimeControls(v4.VFooter):
                 classes="text-body-medium text-no-wrap ml-4",  # text-caption  text-medium-emphasis
                 style="min-width: 13rem;",
             )
-            v4.VSlider(
-                v_model="controls.time_index",
-                min=0,
-                max=("controls.time_index_max",),
-                step=1,
-                density="compact",
-                hide_details=True,
-                color="primary",
-                classes="mr-2",
+            with html.Div(classes="flex-fill mr-2"):
+                v4.VSlider(
+                    v_model="controls.time_index",
+                    min=("controls.time_range[0]",),
+                    max=("controls.time_range[1]",),
+                    step=1,
+                    density="compact",
+                    hide_details=True,
+                    color="primary",
+                )
+                with v4.VRangeSlider(
+                    v_if="controls.time_crop",
+                    v_model="controls.time_range",
+                    min=0,
+                    max=("controls.time_index_max",),
+                    step=1,
+                    thumb_label=True,
+                    density="compact",
+                    hide_details=True,
+                    color="primary",
+                ):
+                    with v4.Template(v_slot_thumb_label="{ modelValue }"):
+                        html.Span(
+                            "{{ controls.time_labels[modelValue] ?? modelValue + 1 }}",
+                            classes="text-no-wrap",
+                        )
+            TooltipButton(
+                "controls.time_crop ? 'Show all time steps' : 'Crop time range'",
+                icon="mdi-ray-start-end",
+                active=("controls.time_crop",),
+                active_color="primary",
+                variant="text",
+                density="comfortable",
+                classes="rounded",
+                disabled=("!controls.time_index_max",),
+                click="controls.time_crop = !controls.time_crop",
             )

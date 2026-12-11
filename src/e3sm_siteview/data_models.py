@@ -180,7 +180,15 @@ class CellTimeCharts(dataclass.StateDataModel):
 
 # Fields saved in the state files, the others derive from the data:
 # GlobalParameters fields, then the fields of each of its controls
-SETTINGS = ("time_index", "active_analysis", "active_viz", "camera_focus", "show_tools")
+SETTINGS = (
+    "time_index",
+    "time_crop",
+    "time_range",
+    "active_analysis",
+    "active_viz",
+    "camera_focus",
+    "show_tools",
+)
 CONTROLS_SETTINGS = {
     "cloud": ("show", "threshold_by", "threshold_value", "opacity"),
     "surface": ("show", "color_by"),
@@ -213,6 +221,9 @@ class GlobalParameters(dataclass.StateDataModel):
     time_value = dataclass.Sync(int, 0)
     time_labels = dataclass.Sync(list[str], list)  # dates, empty if unknown
     time_animating = dataclass.Sync(bool, False)
+    time_crop = dataclass.Sync(bool, False)  # show the time_range slider
+    # [first, last] time steps of the charts and playback
+    time_range = dataclass.Sync(list[int], lambda: [0, 0])
     # Columns selection
     radius_deg = dataclass.Sync(float, 1.0)
     center = dataclass.Sync(tuple[float, float, float], (0, 0, 0))
@@ -319,6 +330,7 @@ class GlobalParameters(dataclass.StateDataModel):
     @dataclass.watch("time_values", sync=True)
     def _on_time_values(self, values):
         self.time_index_max = max(len(values) - 1, 0)
+        self.time_range = [0, self.time_index_max]
         self.time_index = min(self.time_index, self.time_index_max)
         self.time_value = values[self.time_index] if values else 0
 
@@ -326,6 +338,16 @@ class GlobalParameters(dataclass.StateDataModel):
     def _on_time_index(self, time_index):
         if time_index < len(self.time_values):
             self.time_value = self.time_values[time_index]
+
+    @dataclass.watch("time_crop", sync=True)
+    def _on_time_crop(self, time_crop):
+        if not time_crop:
+            self.time_range = [0, self.time_index_max]
+
+    @dataclass.watch("time_range", sync=True)
+    def _on_time_range(self, time_range):
+        start, end = time_range
+        self.time_index = min(max(self.time_index, start), end)
 
     @dataclass.watch("time_animating")
     def _on_animation(self, time_animating):
@@ -359,10 +381,11 @@ class GlobalParameters(dataclass.StateDataModel):
     async def _animate(self):
         while self.time_animating:
             await asyncio.sleep(0.1)
-            if self.time_index < self.time_index_max:
+            start, end = self.time_range
+            if self.time_index < end:
                 self.time_index += 1
             else:
-                self.time_index = 0
+                self.time_index = start
 
     def register_data_reader(self, reader):
         if len(self.readers) == 0:

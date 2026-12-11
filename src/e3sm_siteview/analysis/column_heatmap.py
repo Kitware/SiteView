@@ -51,6 +51,7 @@ class ColumnHeatMap(TrameComponent):
             self.ctx.setup.column, ["altitude_range"], self._compute_heatmap
         )
         self._subscribe(self.ctx.setup, ["col_ids_str"], self._select_center_column)
+        self._subscribe(self.ctx.setup, ["time_range"], self._compute_heatmap)
 
     def unbind_reactivity(self):
         while self._subscriptions:
@@ -93,10 +94,11 @@ class ColumnHeatMap(TrameComponent):
         for field in fields:
             select_arrays.EnableArray(field)
 
-        time_labels = self._time_labels()
+        start, end = self.ctx.setup.time_range
+        time_labels = self._time_labels()[start : end + 1]
         series = {field: [] for field in fields}
         levels = None
-        for t in range(len(time_labels)):
+        for t in range(start, end + 1):
             col.SetSlicing(json.dumps({"time": t}))
             col.Update()
             table = col.GetOutputDataObject(0)

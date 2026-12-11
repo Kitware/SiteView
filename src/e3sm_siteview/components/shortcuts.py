@@ -14,9 +14,11 @@ class KeyboardShortcuts(client.ClientTriggers):
     def __init__(self, reset_camera):
         actions = {
             " ": "controls.time_animating = !controls.time_animating",
-            "ArrowLeft": "controls.time_index > 0 && controls.time_index--",
+            "ArrowLeft": (
+                "controls.time_index > controls.time_range[0] && controls.time_index--"
+            ),
             "ArrowRight": (
-                "controls.time_index < controls.time_index_max && controls.time_index++"
+                "controls.time_index < controls.time_range[1] && controls.time_index++"
             ),
             "r": "trigger('siteview_reset_camera')",
             "R": "trigger('siteview_reset_camera')",
