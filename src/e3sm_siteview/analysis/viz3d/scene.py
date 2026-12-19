@@ -1,7 +1,9 @@
 """VTK scene of the 3D view"""
 
 import math
+from types import SimpleNamespace
 
+from trame.dataclasses.colormaps import ColormapConfig
 from vtkmodules.vtkCommonDataModel import vtkDataObject, vtkPlane
 from vtkmodules.vtkCommonMath import vtkMatrix4x4
 from vtkmodules.vtkCommonTransforms import vtkTransform
@@ -306,20 +308,60 @@ class SceneMixin:
         self.render_window.AddObserver("StartEvent", self._sync_column_spheres)
 
     def _add_cloud(self):
-        self.threshold = vtkThreshold()
-        self.threshold_mapper = vtkDataSetMapper()
-        self.threshold_actor = vtkActor(
-            mapper=self.threshold_mapper,
-            visibility=0,
+        # Independent threshold/actor of each cloud layer, by layer id
+        self.cloud_input = self._proj()
+        self.volume >> self.cloud_input
+        self.cloud_layers = {}
+        self._cloud_colormaps = {}  # kept when a layer is removed
+
+    def _cloud_layer(self, layer_id):
+        """VTK pipeline of a cloud layer, created on first use"""
+        layer = self.cloud_layers.get(layer_id)
+        if layer is not None:
+            return layer
+
+        threshold = vtkThreshold()
+        output = vtkCleanUnstructuredGrid()
+        mapper = vtkDataSetMapper()
+        mapper.ScalarVisibilityOff()
+        mapper.SetColorModeToMapScalars()
+        mapper.SetScalarModeToUseCellFieldData()
+        actor = vtkActor(mapper=mapper, visibility=0)
+        self.cloud_input >> threshold >> output >> mapper
+        self.renderer.AddActor(actor)
+
+        colormap = self._cloud_colormaps.get(layer_id)
+        if colormap is None:
+            colormap = ColormapConfig(self.server, preset="Blues")
+            self._cloud_colormaps[layer_id] = colormap
+            self._subscribe(colormap, ["mapper_change"], self._need_render)
+        colormap.register_mapper(mapper)
+
+        layer = SimpleNamespace(
+            threshold=threshold,
+            output=output,
+            mapper=mapper,
+            actor=actor,
+            colormap=colormap,
+            valid=False,
         )
-        self.renderer.AddActor(self.threshold_actor)
-        (
-            self.volume
-            >> self._proj()
-            >> self.threshold
-            >> vtkCleanUnstructuredGrid()
-            >> self.threshold_mapper
-        )
+        self.cloud_layers[layer_id] = layer
+        return layer
+
+    def _sync_cloud_layers(self):
+        """Pipelines of the current cloud layers, in their order"""
+        entries = self.ctx.setup.cloud.layers
+        ids = {entry["id"] for entry in entries}
+        for layer_id in list(self.cloud_layers):
+            if layer_id not in ids:
+                layer = self.cloud_layers.pop(layer_id)
+                self.renderer.RemoveActor(layer.actor)
+                layer.colormap.unregister_mapper(layer.mapper)
+        layers = [(entry, self._cloud_layer(entry["id"])) for entry in entries]
+        self.cloud_colormap_ids.ids = {
+            str(entry["id"]): layer.colormap._id for entry, layer in layers
+        }
+        return layers
 
     def _add_earth(self):
         # Continents

@@ -23,6 +23,9 @@ class ExportMixin:
             bars.append((self.slice_h_mapper, setup.hslice.color_by))
         if self.slice_v_actor.visibility and setup.vslice.color_by:
             bars.append((self.slice_v_mapper, setup.vslice.color_by))
+        if "cloud" in setup.active_viz:
+            for field, layer in self._colored_cloud_layers():
+                bars.append((layer.mapper, field))
 
         color = VIEW_THEMES["dark" if self.ctx.setup.dark else "light"]["lines"]
         actors = []

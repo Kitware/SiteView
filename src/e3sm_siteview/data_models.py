@@ -66,11 +66,46 @@ class Variable(dataclass.StateDataModel):
         self.server.controller.load_fields()
 
 
+def cloud_layer(
+    layer_id=0,
+    field="",
+    mode="above",
+    value=0.5,
+    value_range=(0.25, 0.75),
+    opacity=0.5,
+    color=False,
+):
+    """Cloud of the cells of ``field`` above/below ``value`` or between
+    ``value_range`` (fractions of the field range), shown with its own
+    opacity and either a solid color or colored by ``field``"""
+    return {
+        "id": layer_id,
+        "field": field,
+        "mode": mode,
+        "value": value,
+        "range": list(value_range),
+        "opacity": opacity,
+        "color": color,
+    }
+
+
 class CloudControls(dataclass.StateDataModel):
     show = dataclass.Sync(bool, True)
-    threshold_by = dataclass.Sync(str)
-    threshold_value = dataclass.Sync(float, 0.5)
-    opacity = dataclass.Sync(float, 0.5)
+    # Independent clouds (see cloud_layer), the client edits the items in
+    # place while the server replaces the list.
+    layers = dataclass.Sync(
+        list,
+        lambda: [cloud_layer()],
+        client_deep_reactive=True,
+        type_checking=dataclass.TypeValidation.SKIP,
+    )
+
+    def add_layer(self, field=""):
+        layer_id = max((layer["id"] for layer in self.layers), default=-1) + 1
+        self.layers = [*self.layers, cloud_layer(layer_id, field)]
+
+    def remove_layer(self, layer_id):
+        self.layers = [layer for layer in self.layers if layer["id"] != layer_id]
 
 
 class ColorByControls(dataclass.StateDataModel):
@@ -160,6 +195,12 @@ class ProbeInfo(dataclass.StateDataModel):
     menu_col_id = dataclass.Sync(int, -1)
 
 
+class CloudColormaps(dataclass.StateDataModel):
+    """Colormap (ColormapConfig id) of each cloud layer id of a 3D view"""
+
+    ids = dataclass.Sync(dict, dict, type_checking=dataclass.TypeValidation.SKIP)
+
+
 class VisualizationAnalysis(dataclass.StateDataModel):
     panels = dataclass.Sync(dict[str, str], dict)
 
@@ -192,7 +233,7 @@ SETTINGS = (
     "show_tools",
 )
 CONTROLS_SETTINGS = {
-    "cloud": ("show", "threshold_by", "threshold_value", "opacity"),
+    "cloud": ("show", "layers"),
     "surface": ("show", "color_by"),
     "volume": ("show", "color_by"),
     "vslice": ("show", "color_by", "orientation", "edges"),
@@ -326,8 +367,25 @@ class GlobalParameters(dataclass.StateDataModel):
     def set_settings(self, settings):
         """Apply get_settings() content, missing settings are left unchanged"""
         self.update(**{k: v for k, v in settings.items() if k in SETTINGS})
-        for name in CONTROLS_SETTINGS:
-            getattr(self, name).update(**settings.get(name, {}))
+        for name, fields in CONTROLS_SETTINGS.items():
+            values = settings.get(name, {})
+            if name == "cloud":
+                values = self._migrate_cloud_settings(values)
+            getattr(self, name).update(
+                **{k: v for k, v in values.items() if k in fields}
+            )
+
+    @staticmethod
+    def _migrate_cloud_settings(values):
+        """Single threshold of the state files prior to the cloud layers"""
+        if "threshold_by" not in values or "layers" in values:
+            return values
+        layer = cloud_layer(
+            field=values.get("threshold_by") or "",
+            value=values.get("threshold_value", 0.5),
+            opacity=values.get("opacity", 0.5),
+        )
+        return {**values, "layers": [layer]}
 
     @dataclass.watch("time_values", sync=True)
     def _on_time_values(self, values):
@@ -424,6 +482,10 @@ class GlobalParameters(dataclass.StateDataModel):
         """Controls of the layers colored by their own 3D field"""
         return (self.volume, self.hslice, self.vslice)
 
+    def add_cloud_layer(self):
+        selected = [f.name for f in self.variables_3d if f.selected]
+        self.cloud.add_layer(selected[0] if selected else "")
+
     @property
     def all_readers(self):
         return self.readers | self.surface_readers
@@ -451,6 +513,14 @@ class GlobalParameters(dataclass.StateDataModel):
             selected = [f.name for f in variables if f.selected]
             if controls.color_by not in selected:
                 controls.color_by = selected[0] if selected else ""
+
+        # Clouds of loaded fields only
+        selected = [f.name for f in self.variables_3d if f.selected]
+        default = selected[0] if selected else ""
+        self.cloud.layers = [
+            layer if layer["field"] in selected else {**layer, "field": default}
+            for layer in self.cloud.layers
+        ]
 
     @dataclass.watch("time_value", sync=True)
     def update_reader_time(self, time_value):
