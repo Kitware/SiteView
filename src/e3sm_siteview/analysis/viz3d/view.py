@@ -41,6 +41,8 @@ class Viz3D(
 
         self.columns = column_reader
         self.colormap_config = ColormapConfig(self.server, preset="Viridis")
+        self.hslice_colormap_config = ColormapConfig(self.server, preset="Viridis")
+        self.vslice_colormap_config = ColormapConfig(self.server, preset="Viridis")
         self.probe = ProbeInfo(self.server)
 
         self.volume = EAMColumnVolume()
@@ -71,6 +73,16 @@ class Viz3D(
     def name(self):
         return self._analysis_id
 
+    @property
+    def colormap_configs(self):
+        """Colormap of each colored layer (find data uses the volume one)"""
+        return {
+            "volume": self.colormap_config,
+            "hslice": self.hslice_colormap_config,
+            "vslice": self.vslice_colormap_config,
+            "surface": self.surface_colormap_config,
+        }
+
     def refresh_data(self):
         self._on_surface_color_by_change(self.ctx.setup.surface.color_by)
         self._update_histogram()
@@ -87,6 +99,18 @@ class Viz3D(
             self.ctx.setup.volume,
             ["color_by"],
             self._on_volume_color_by_change,
+            eager=True,
+        )
+        self._subscribe(
+            self.ctx.setup.hslice,
+            ["color_by"],
+            self._on_hslice_color_by_change,
+            eager=True,
+        )
+        self._subscribe(
+            self.ctx.setup.vslice,
+            ["color_by"],
+            self._on_vslice_color_by_change,
             eager=True,
         )
         self._subscribe(
@@ -165,10 +189,8 @@ class Viz3D(
             self._update_histogram,
             eager=True,
         )
-        self._subscribe(self.colormap_config, ["mapper_change"], self._need_render)
-        self._subscribe(
-            self.surface_colormap_config, ["mapper_change"], self._need_render
-        )
+        for colormap_config in self.colormap_configs.values():
+            self._subscribe(colormap_config, ["mapper_change"], self._need_render)
         self._subscribe(
             self.colormap_config,
             ["mapper_change"],
@@ -176,6 +198,8 @@ class Viz3D(
             eager=True,
         )
         self.ctrl.update_color_range.add(self.colormap_config.update_color_range)
+        self.ctrl.update_color_range.add(self.hslice_colormap_config.update_color_range)
+        self.ctrl.update_color_range.add(self.vslice_colormap_config.update_color_range)
         self.ctrl.update_color_range.add(self._update_surface_color_range)
 
     def unbind_reactivity(self):
@@ -233,6 +257,8 @@ class Viz3D(
                     controls.Controls(),
                     controls.BottomCenterFloatControls(),
                     self.colormap_config.provide_as("colormap"),
+                    self.hslice_colormap_config.provide_as("hslice_colormap"),
+                    self.vslice_colormap_config.provide_as("vslice_colormap"),
                     self.surface_colormap_config.provide_as("surface_colormap"),
                 ):
                     controls.TitledScalarBar(
@@ -247,6 +273,26 @@ class Viz3D(
                         "colormap",
                         "controls.volume.color_by",
                         v_if=(
-                            "['volume', 'hslice', 'vslice', 'find_data'].some(v => controls.active_viz.includes(v))"
+                            "controls.volume.color_by && ("
+                            "controls.active_viz.includes('find_data')"
+                            " || (controls.active_viz.includes('volume')"
+                            " && !['hslice', 'vslice', 'cloud']"
+                            ".some(v => controls.active_viz.includes(v))))"
+                        ),
+                    )
+                    controls.TitledScalarBar(
+                        "hslice_colormap",
+                        "controls.hslice.color_by",
+                        v_if=(
+                            "controls.active_viz.includes('hslice')"
+                            " && controls.hslice.color_by"
+                        ),
+                    )
+                    controls.TitledScalarBar(
+                        "vslice_colormap",
+                        "controls.vslice.color_by",
+                        v_if=(
+                            "controls.active_viz.includes('vslice')"
+                            " && controls.vslice.color_by"
                         ),
                     )

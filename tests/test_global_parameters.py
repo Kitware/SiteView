@@ -69,6 +69,8 @@ def test_load_fields_color_by(setup):
     ps.selected = True
     setup.load_fields()
     assert setup.volume.color_by == "Q"
+    assert setup.hslice.color_by == "Q"
+    assert setup.vslice.color_by == "Q"
     assert setup.surface.color_by == "PS"
 
     columns = next(iter(setup.readers))
@@ -81,10 +83,22 @@ def test_load_fields_color_by(setup):
     setup.load_fields()
     assert setup.volume.color_by == "Q"
 
+    # Each slice has its own color_by
+    setup.hslice.color_by = "T"
+    assert setup.volume.color_by == "Q"
+    assert setup.vslice.color_by == "Q"
+    q.selected = False
+    setup.load_fields()
+    assert setup.volume.color_by == "T"
+    assert setup.hslice.color_by == "T"
+    assert setup.vslice.color_by == "T"
+
 
 def test_load_fields_without_selection(setup):
     setup.load_fields()
     assert setup.volume.color_by == ""
+    assert setup.hslice.color_by == ""
+    assert setup.vslice.color_by == ""
     assert setup.surface.color_by == ""
 
 
@@ -132,6 +146,7 @@ def test_settings_round_trip(setup):
     setup.active_viz = ["volume", "histogram"]
     setup.histogram.update(range=(0.2, 1.0), snap_min=None)
     setup.column.altitude_range = (1, 3)
+    setup.hslice.color_by = "Q"
     setup.line_chart.update(fields=["T", "PS"], columns=[5, 6])
     # As read from a state file
     settings = json.loads(json.dumps(setup.get_settings()))
@@ -141,6 +156,7 @@ def test_settings_round_trip(setup):
     setup.active_viz = []
     setup.histogram.update(range=(0, 1), snap_min=0)
     setup.column.altitude_range = (0, 3)
+    setup.hslice.color_by = "T"
     setup.line_chart.update(fields=[], columns=[])
 
     setup.set_settings(settings)

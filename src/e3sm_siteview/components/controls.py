@@ -373,19 +373,21 @@ class Cloud(LayerSection):
                 SliderValue("{{ Math.round(100 * controls.cloud.opacity) }}%")
 
 
-class ColorBySection(LayerSection):
-    """Layer colored by one of the selected controls.<variables> fields"""
+class ColorByField(html.Div):
+    """Field selection of controls.<key>.color_by among the selected
+    controls.<variables> fields, with previous/next buttons"""
 
     def __init__(self, key, variables):
-        super().__init__(key, summary=f"{{{{ controls.{key}.color_by }}}}")
+        super().__init__(classes="d-flex align-center ga-1")
         self._key = key
         self._variables = variables
-        with self.body, html.Div(classes="d-flex align-center ga-1"):
+        with self:
             v4.VSelect(
                 v_model=(f"controls.{key}.color_by", None),
                 items=(
                     f"controls.{variables}.filter(v => v.selected).map(v => v.name)",
                 ),
+                prepend_inner_icon="mdi-palette-outline",
                 classes="flex-fill",
                 **FIELD_PROPS,
             )
@@ -418,6 +420,15 @@ class ColorBySection(LayerSection):
         controls.color_by = items[idx_found]
 
 
+class ColorBySection(LayerSection):
+    """Layer colored by one of the selected controls.<variables> fields"""
+
+    def __init__(self, key, variables):
+        super().__init__(key, summary=f"{{{{ controls.{key}.color_by }}}}")
+        with self.body:
+            ColorByField(key, variables)
+
+
 class Surface(ColorBySection):
     def __init__(self):
         super().__init__("surface", "variables_2d")
@@ -441,10 +452,13 @@ def EdgeToggle(key):
 class HorizontalSlice(LayerSection):
     def __init__(self):
         level = "{{ utils.e3sm.formatLevel(controls.column.levels, controls.hslice.altitude) }}"
-        super().__init__("hslice", summary=level)
+        super().__init__(
+            "hslice", summary=f"{{{{ controls.hslice.color_by }}}} &middot; {level}"
+        )
         with self.actions:
             EdgeToggle("hslice")
         with self.body:
+            ColorByField("hslice", "variables_3d")
             with v4.VSlider(
                 v_model="controls.hslice.altitude",
                 step="1",
@@ -458,10 +472,13 @@ class HorizontalSlice(LayerSection):
 class VerticalSlice(LayerSection):
     def __init__(self):
         angle = "{{ controls.vslice.orientation }}°"
-        super().__init__("vslice", summary=angle)
+        super().__init__(
+            "vslice", summary=f"{{{{ controls.vslice.color_by }}}} &middot; {angle}"
+        )
         with self.actions:
             EdgeToggle("vslice")
         with self.body:
+            ColorByField("vslice", "variables_3d")
             with v4.VSlider(
                 v_model="controls.vslice.orientation",
                 step="1",

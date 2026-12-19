@@ -22,17 +22,20 @@ def snap_bound(values, mask, percentile, bound):
 
 class HistogramMixin:
     def _visible_data_array(self):
-        """Cell array of the color_by field for what is shown in the 3D view"""
-        color_by = self.ctx.setup.volume.color_by
-        if not color_by:
-            return None
-
+        """(field, cell array) of what is shown in the 3D view, each layer
+        being colored by its own field: find data, then the slices, then the
+        volume."""
+        setup = self.ctx.setup
+        active_viz = setup.active_viz
         if self.find_data_actor.visibility:
-            self.find_data_threshold.Update()
-            ds = self.find_data_threshold.GetOutputDataObject(0)
-            return ds.GetCellData().GetArray(color_by)
-
-        return self.get_data_array()
+            return setup.volume.color_by, self._cell_array(
+                self.find_data_threshold, setup.volume.color_by
+            )
+        if "hslice" in active_viz:
+            return setup.hslice.color_by, self.get_hslice_data_array()
+        if "vslice" in active_viz:
+            return setup.vslice.color_by, self.get_vslice_data_array()
+        return setup.volume.color_by, self.get_data_array()
 
     def _update_histogram(self, *_):
         histogram = self.ctx.setup.histogram
@@ -42,8 +45,7 @@ class HistogramMixin:
             self._histogram_snap_key = None
             return
 
-        array = self._visible_data_array()
-        color_by = self.ctx.setup.volume.color_by
+        color_by, array = self._visible_data_array()
         data_key = (
             color_by,
             None if array is None else (id(array), array.GetMTime()),

@@ -27,16 +27,16 @@ class ProbeMixin:
 
     def _picked_value(self):
         """'field: value units' of the colored field on the last picked cell"""
-        if self.probe_picker.GetActor() is self.surface_actor:
-            field, variables = (
-                self.ctx.setup.surface.color_by,
-                self.ctx.setup.variables_2d,
-            )
+        setup = self.ctx.setup
+        actor = self.probe_picker.GetActor()
+        if actor is self.surface_actor:
+            field, variables = setup.surface.color_by, setup.variables_2d
+        elif actor is self.slice_h_actor:
+            field, variables = setup.hslice.color_by, setup.variables_3d
+        elif actor is self.slice_v_actor:
+            field, variables = setup.vslice.color_by, setup.variables_3d
         else:
-            field, variables = (
-                self.ctx.setup.volume.color_by,
-                self.ctx.setup.variables_3d,
-            )
+            field, variables = setup.volume.color_by, setup.variables_3d
         array = self.probe_picker.GetDataSet().GetCellData().GetArray(field or "")
         if array is None:
             return ""
