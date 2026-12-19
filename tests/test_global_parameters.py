@@ -178,3 +178,48 @@ def test_set_settings_keeps_missing(setup):
     assert setup.time_index == 1
     assert setup.line_chart.columns == [5]
     assert setup.cloud.opacity == 0.25
+
+
+def test_cloud_layers(setup):
+    t, q = setup.variables_3d
+    q.selected = True
+    setup.load_fields()
+    # Default cloud on the first loaded field, solid color
+    assert [c["field"] for c in setup.cloud.layers] == ["Q"]
+    assert not setup.cloud.layers[0]["color"]
+
+    t.selected = True
+    setup.load_fields()
+    setup.add_cloud_layer()  # on the first loaded field
+    assert [c["field"] for c in setup.cloud.layers] == ["Q", "T"]
+    assert [c["id"] for c in setup.cloud.layers] == [0, 1]
+    assert setup.cloud.layers[1]["mode"] == "above"
+    assert setup.cloud.layers[1]["opacity"] == 0.5
+
+    # Clouds of unloaded fields move to a loaded one
+    q.selected = False
+    setup.load_fields()
+    assert [c["field"] for c in setup.cloud.layers] == ["T", "T"]
+
+    setup.cloud.remove_layer(0)
+    assert [c["id"] for c in setup.cloud.layers] == [1]
+    setup.add_cloud_layer()
+    assert [c["id"] for c in setup.cloud.layers] == [1, 2]
+
+
+def test_set_settings_cloud_threshold(setup):
+    # State file prior to the cloud layers
+    setup.set_settings(
+        {"cloud": {"threshold_by": "T", "threshold_value": 0.7, "opacity": 0.3}}
+    )
+    assert setup.cloud.layers == [
+        {
+            "id": 0,
+            "field": "T",
+            "mode": "above",
+            "value": 0.7,
+            "range": [0.25, 0.75],
+            "opacity": 0.3,
+            "color": False,
+        }
+    ]

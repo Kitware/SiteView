@@ -337,40 +337,124 @@ class ZScale(LayerSection):
                 SliderValue("&times;{{ controls.zscale.scale }}")
 
 
+# (mode, icon, title) of the cloud thresholds
+CLOUD_MODES = [
+    ("above", "mdi-greater-than-or-equal", "Above"),
+    ("below", "mdi-less-than-or-equal", "Below"),
+    ("between", "mdi-arrow-expand-horizontal", "Between"),
+]
+
+
 class Cloud(LayerSection):
+    """Independent clouds, each thresholding a field with its own opacity
+    and colored by that field or with a solid color"""
+
     def __init__(self):
-        super().__init__("cloud", summary="{{ controls.cloud.threshold_by }}")
-        with self.body:
-            v4.VSelect(
-                v_model=("controls.cloud.threshold_by", None),
-                items=(
-                    "controls.variables_3d.filter(v => v.selected).map(v => v.name)",
-                ),
-                **FIELD_PROPS,
+        super().__init__(
+            "cloud",
+            summary=(
+                "{{ controls.cloud.layers.map(c => c.field).filter(Boolean)"
+                ".join(', ') }}"
+            ),
+        )
+        with self.actions:
+            IconBtn(
+                "mdi-plus",
+                "Add cloud",
+                click=self.ctx.setup.add_cloud_layer,
             )
-            with v4.VSlider(
-                v_model="controls.cloud.threshold_value",
-                min=0,
-                max=1,
-                step=0.005,
-                prepend_icon="mdi-water-opacity",
-                v_tooltip_top="'Threshold (fraction of the field range)'",
-                **SLIDER_PROPS,
+        with self.body:
+            # Thresholds are relative to the field range of each file
+            with html.Div(
+                v_for="cloud in controls.cloud.layers",
+                key="cloud.id",
+                classes="d-flex flex-column ga-1",
             ):
-                # Threshold is relative to the field range of each file
-                SliderValue(
-                    "≥ {{ (100 * controls.cloud.threshold_value).toFixed(1) }}%"
-                )
-            with v4.VSlider(
-                v_model="controls.cloud.opacity",
-                min=0,
-                max=1,
-                step=0.01,
-                prepend_icon="mdi-opacity",
-                v_tooltip_top="'Opacity'",
-                **SLIDER_PROPS,
-            ):
-                SliderValue("{{ Math.round(100 * controls.cloud.opacity) }}%")
+                with html.Div(classes="d-flex align-center ga-1"):
+                    v4.VSelect(
+                        v_model=("cloud.field", None),
+                        items=(
+                            "controls.variables_3d.filter(v => v.selected)"
+                            ".map(v => v.name)",
+                        ),
+                        classes="flex-fill",
+                        **FIELD_PROPS,
+                    )
+                    with v4.VBtnToggle(
+                        v_model="cloud.mode",
+                        mandatory=True,
+                        density="compact",
+                        variant="outlined",
+                        divided=True,
+                        classes="flex-shrink-0",
+                    ):
+                        for mode, icon, title in CLOUD_MODES:
+                            v4.VBtn(
+                                value=mode,
+                                icon=icon,
+                                size="small",
+                                v_tooltip_top=f"'{title}'",
+                            )
+                    IconBtn(
+                        ("cloud.color ? 'mdi-palette' : 'mdi-palette-outline'",),
+                        ("cloud.color ? 'Use a solid color' : 'Color by this field'",),
+                        color=("cloud.color ? 'primary' : undefined",),
+                        click="cloud.color = !cloud.color",
+                    )
+                    IconBtn(
+                        "mdi-delete-outline",
+                        "Remove cloud",
+                        click=(self.ctx.setup.cloud.remove_layer, "[cloud.id]"),
+                    )
+                with v4.VSlider(
+                    v_if="cloud.mode !== 'between'",
+                    v_model="cloud.value",
+                    min=0,
+                    max=1,
+                    step=0.005,
+                    prepend_icon="mdi-filter-outline",
+                    v_tooltip_top="'Threshold (fraction of the field range)'",
+                    **SLIDER_PROPS,
+                ):
+                    SliderValue(
+                        "{{ cloud.mode === 'below' ? '≤' : '≥' }}"
+                        " {{ (100 * cloud.value).toFixed(1) }}%",
+                        min_width="4.5rem",
+                    )
+                with v4.VRangeSlider(
+                    v_else=True,
+                    v_model="cloud.range",
+                    min=0,
+                    max=1,
+                    step=0.005,
+                    strict=True,
+                    prepend_icon="mdi-filter-outline",
+                    v_tooltip_top="'Range (fraction of the field range)'",
+                    **SLIDER_PROPS,
+                ):
+                    SliderValue(
+                        "{{ (100 * cloud.range[0]).toFixed(0) }}"
+                        " - {{ (100 * cloud.range[1]).toFixed(0) }}%",
+                        min_width="4.5rem",
+                    )
+                with v4.VSlider(
+                    v_model="cloud.opacity",
+                    min=0,
+                    max=1,
+                    step=0.01,
+                    prepend_icon="mdi-opacity",
+                    v_tooltip_top="'Opacity'",
+                    **SLIDER_PROPS,
+                ):
+                    SliderValue(
+                        "{{ Math.round(100 * cloud.opacity) }}%", min_width="4.5rem"
+                    )
+                v4.VDivider()
+            html.Div(
+                "No cloud, add one with +",
+                v_if="!controls.cloud.layers.length",
+                classes="text-body-small text-medium-emphasis",
+            )
 
 
 class ColorByField(html.Div):

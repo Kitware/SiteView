@@ -4,6 +4,7 @@ import math
 
 from trame.decorators import controller
 from vtkmodules.vtkCommonDataModel import vtkDataObject
+from vtkmodules.vtkFiltersCore import vtkThreshold
 
 from e3sm_siteview.analysis.viz3d.constants import (
     FIND_DATA_ARRAY,
@@ -79,7 +80,8 @@ class LayersMixin:
         self.slice_v_actor.visibility = 0
         self.outline_actor.visibility = 0
         self.volume_actor.visibility = 0
-        self.threshold_actor.visibility = 1 if has_cloud else 0
+        for layer in self.cloud_layers.values():
+            layer.actor.visibility = has_cloud and layer.valid
         self.find_data_actor.visibility = 1 if has_find else 0
         self.surface_actor.visibility = 1 if "surface" in active_viz else 0
 
@@ -177,21 +179,75 @@ class LayersMixin:
         self._update_histogram()
         self.view_handler.update()
 
-    def _on_cloud_change(self, threshold_by, threshold_value, opacity):
-        if not threshold_by:
-            return
-        ds = self.clean_volume.GetOutput()
-        array = ds.cell_data[threshold_by]
-        min_value, max_value = array.GetRange()
-        value = (max_value - min_value) * threshold_value + min_value
+    def _on_cloud_change(self, *_):
+        self.clean_volume.Update()
+        cell_data = self.clean_volume.GetOutput().GetCellData()
+        visible = "cloud" in self.ctx.setup.active_viz
 
-        self.threshold.SetInputArrayToProcess(
-            0, 0, 0, vtkDataObject.FIELD_ASSOCIATION_CELLS, threshold_by
-        )
-        self.threshold.SetThresholdFunction(2)
-        self.threshold.SetUpperThreshold(value)
-        self.threshold_actor.property.opacity = opacity
+        for entry, layer in self._sync_cloud_layers():
+            field = entry.get("field") or ""
+            array = cell_data.GetArray(field) if field else None
+            # Layers of missing fields (e.g. not loaded yet) are hidden
+            layer.valid = array is not None and array.GetNumberOfTuples() > 0
+            layer.actor.visibility = visible and layer.valid
+            if not layer.valid:
+                continue
+
+            self._configure_cloud_threshold(layer.threshold, entry, array.GetRange())
+            opacity = float(entry.get("opacity", 0.5))
+            layer.actor.property.opacity = opacity
+            # The colormap lookup table is not opaque: without forcing it,
+            # VTK renders the colored layer in the translucent pass
+            layer.actor.force_opaque = opacity >= 1
+            if entry.get("color"):
+                layer.colormap.set_data_array(
+                    field,
+                    lambda layer=layer, field=field: self._cell_array(
+                        layer.output, field
+                    ),
+                    "cell",
+                )
+            else:
+                layer.mapper.ScalarVisibilityOff()
+
         self.view_handler.update()
+
+    @staticmethod
+    def _configure_cloud_threshold(threshold, entry, data_range):
+        min_value, max_value = data_range
+
+        def to_value(fraction):
+            return min_value + (max_value - min_value) * float(fraction)
+
+        threshold.SetInputArrayToProcess(
+            0, 0, 0, vtkDataObject.FIELD_ASSOCIATION_CELLS, entry["field"]
+        )
+        mode = entry.get("mode", "above")
+        if mode == "between":
+            lower, upper = sorted(entry.get("range", (0, 1)))
+            threshold.SetThresholdFunction(vtkThreshold.THRESHOLD_BETWEEN)
+            threshold.SetLowerThreshold(to_value(lower))
+            threshold.SetUpperThreshold(to_value(upper))
+        elif mode == "below":
+            threshold.SetThresholdFunction(vtkThreshold.THRESHOLD_LOWER)
+            threshold.SetLowerThreshold(to_value(entry.get("value", 0.5)))
+        else:
+            threshold.SetThresholdFunction(vtkThreshold.THRESHOLD_UPPER)
+            threshold.SetUpperThreshold(to_value(entry.get("value", 0.5)))
+
+    def _colored_cloud_layers(self):
+        """(field, layer) of the visible clouds colored by their field"""
+        return [
+            (entry["field"], self.cloud_layers[entry["id"]])
+            for entry in self.ctx.setup.cloud.layers
+            if entry.get("color")
+            and entry["id"] in self.cloud_layers
+            and self.cloud_layers[entry["id"]].valid
+        ]
+
+    def _update_cloud_color_range(self):
+        for _, layer in self._colored_cloud_layers():
+            layer.colormap.update_color_range()
 
     @controller.add("apply_find_data")
     def _apply_find_data(self):

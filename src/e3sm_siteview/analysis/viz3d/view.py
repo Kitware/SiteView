@@ -4,7 +4,7 @@ import vtkmodules.vtkRenderingOpenGL2  # noqa: F401
 from trame.app import TrameComponent
 from trame.dataclasses.colormaps import ColormapConfig
 from trame.ui.html import DivLayout
-from trame.widgets import html, rca
+from trame.widgets import dataclass, html, rca
 from vtkmodules.vtkFiltersGeneral import vtkCleanUnstructuredGrid
 
 from e3sm_siteview.analysis import ANALYSIS_ID
@@ -15,7 +15,7 @@ from e3sm_siteview.analysis.viz3d.layers import LayersMixin
 from e3sm_siteview.analysis.viz3d.probe import ProbeMixin
 from e3sm_siteview.analysis.viz3d.scene import SceneMixin
 from e3sm_siteview.components import controls
-from e3sm_siteview.data_models import ProbeInfo
+from e3sm_siteview.data_models import CloudColormaps, ProbeInfo
 from e3sm_siteview.io import EAMColumnSurface, EAMColumnVolume
 
 
@@ -43,6 +43,7 @@ class Viz3D(
         self.colormap_config = ColormapConfig(self.server, preset="Viridis")
         self.hslice_colormap_config = ColormapConfig(self.server, preset="Viridis")
         self.vslice_colormap_config = ColormapConfig(self.server, preset="Viridis")
+        self.cloud_colormap_ids = CloudColormaps(self.server)
         self.probe = ProbeInfo(self.server)
 
         self.volume = EAMColumnVolume()
@@ -74,13 +75,24 @@ class Viz3D(
         return self._analysis_id
 
     @property
-    def colormap_configs(self):
-        """Colormap of each colored layer (find data uses the volume one)"""
+    def layer_colormap_configs(self):
+        """Colormap of each fixed colored layer (find data uses the volume one)"""
         return {
             "volume": self.colormap_config,
             "hslice": self.hslice_colormap_config,
             "vslice": self.vslice_colormap_config,
             "surface": self.surface_colormap_config,
+        }
+
+    @property
+    def colormap_configs(self):
+        """Colormap of each colored layer, including each cloud layer"""
+        return {
+            **self.layer_colormap_configs,
+            **{
+                f"cloud_{entry['id']}": layer.colormap
+                for entry, layer in self._sync_cloud_layers()
+            },
         }
 
     def refresh_data(self):
@@ -149,7 +161,7 @@ class Viz3D(
 
         self._subscribe(
             self.ctx.setup.cloud,
-            ["threshold_by", "threshold_value", "opacity"],
+            ["layers"],
             self._on_cloud_change,
             eager=True,
         )
@@ -189,7 +201,7 @@ class Viz3D(
             self._update_histogram,
             eager=True,
         )
-        for colormap_config in self.colormap_configs.values():
+        for colormap_config in self.layer_colormap_configs.values():
             self._subscribe(colormap_config, ["mapper_change"], self._need_render)
         self._subscribe(
             self.colormap_config,
@@ -200,6 +212,7 @@ class Viz3D(
         self.ctrl.update_color_range.add(self.colormap_config.update_color_range)
         self.ctrl.update_color_range.add(self.hslice_colormap_config.update_color_range)
         self.ctrl.update_color_range.add(self.vslice_colormap_config.update_color_range)
+        self.ctrl.update_color_range.add(self._update_cloud_color_range)
         self.ctrl.update_color_range.add(self._update_surface_color_range)
 
     def unbind_reactivity(self):
@@ -259,6 +272,7 @@ class Viz3D(
                     self.colormap_config.provide_as("colormap"),
                     self.hslice_colormap_config.provide_as("hslice_colormap"),
                     self.vslice_colormap_config.provide_as("vslice_colormap"),
+                    self.cloud_colormap_ids.provide_as("cloud_colormaps"),
                     self.surface_colormap_config.provide_as("surface_colormap"),
                 ):
                     controls.TitledScalarBar(
@@ -296,3 +310,19 @@ class Viz3D(
                             " && controls.vslice.color_by"
                         ),
                     )
+                    # One scalar bar per cloud colored by its field
+                    with (
+                        html.Template(v_if="controls.active_viz.includes('cloud')"),
+                        html.Template(
+                            v_for=(
+                                "cloud in controls.cloud.layers"
+                                ".filter(c => c.color && c.field)"
+                            ),
+                            key="cloud.id",
+                        ),
+                        dataclass.Provider(
+                            name="cloud_colormap",
+                            instance=("cloud_colormaps.ids[cloud.id]",),
+                        ),
+                    ):
+                        controls.TitledScalarBar("cloud_colormap", "cloud.field")

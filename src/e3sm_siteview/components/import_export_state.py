@@ -125,8 +125,11 @@ class ImportExportState(TrameComponent):
 
             setup.set_settings(settings)
             for viewer in self.ctx.viewers.values():
+                viewer_colormaps = viewer.colormaps
                 for layer, values in colormaps.items():
-                    colormap = viewer.colormaps[layer]
+                    colormap = viewer_colormaps.get(layer)
+                    if colormap is None:  # e.g. cloud layer of older files
+                        continue
                     # Entering or leaving diverging mode resets the range and
                     # log scale: switch it, let its watcher run, then restore
                     colormap.diverging = values["diverging"]
