@@ -80,12 +80,14 @@ class ColorByControls(dataclass.StateDataModel):
 
 class VSliceControls(dataclass.StateDataModel):
     show = dataclass.Sync(bool, True)
+    color_by = dataclass.Sync(str)
     orientation = dataclass.Sync(int, 0)
     edges = dataclass.Sync(bool, True)
 
 
 class HSliceControls(dataclass.StateDataModel):
     show = dataclass.Sync(bool, True)
+    color_by = dataclass.Sync(str)
     altitude = dataclass.Sync(int, 0)
     edges = dataclass.Sync(bool, True)
 
@@ -193,8 +195,8 @@ CONTROLS_SETTINGS = {
     "cloud": ("show", "threshold_by", "threshold_value", "opacity"),
     "surface": ("show", "color_by"),
     "volume": ("show", "color_by"),
-    "vslice": ("show", "orientation", "edges"),
-    "hslice": ("show", "altitude", "edges"),
+    "vslice": ("show", "color_by", "orientation", "edges"),
+    "hslice": ("show", "color_by", "altitude", "edges"),
     "find_data": ("show", "formula"),
     "histogram": ("show", "range", "snap_min", "snap_max"),
     "column": ("show", "altitude_range"),
@@ -400,7 +402,8 @@ class GlobalParameters(dataclass.StateDataModel):
             self.time_values = list(range(n_time))
 
             if names:
-                self.volume.color_by = names[0]
+                for controls in self.colored_3d_controls:
+                    controls.color_by = names[0]
 
         self.readers.add(reader)
 
@@ -415,6 +418,11 @@ class GlobalParameters(dataclass.StateDataModel):
         reader.SetSlicing(json.dumps({"time": self.time_value}))
         reader.SetColumnIds(self.col_ids_str)
         self.surface_readers.add(reader)
+
+    @property
+    def colored_3d_controls(self):
+        """Controls of the layers colored by their own 3D field"""
+        return (self.volume, self.hslice, self.vslice)
 
     @property
     def all_readers(self):
@@ -438,7 +446,7 @@ class GlobalParameters(dataclass.StateDataModel):
         # Color by loaded fields only
         for controls, variables in (
             (self.surface, self.variables_2d),
-            (self.volume, self.variables_3d),
+            *((c, self.variables_3d) for c in self.colored_3d_controls),
         ):
             selected = [f.name for f in variables if f.selected]
             if controls.color_by not in selected:

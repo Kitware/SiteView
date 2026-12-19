@@ -70,32 +70,32 @@ class SceneMixin:
         self._projections.append(proj)
         return proj
 
-    def get_data_array(self):
-        if (
-            "hslice" in self.ctx.setup.active_viz
-            and "vslice" in self.ctx.setup.active_viz
-        ):
-            self.volume.Update()
-            ds = self.volume.GetOutputDataObject(0)
-        elif "hslice" in self.ctx.setup.active_viz:
-            self.horizontal_slice.Update()
-            ds = self.horizontal_slice.GetOutputDataObject(0)
-        elif "vslice" in self.ctx.setup.active_viz:
-            self.slice_v_cutter.Update()
-            ds = self.slice_v_cutter.GetOutputDataObject(0)
-        else:
-            self.volume.Update()
-            ds = self.volume.GetOutputDataObject(0)
+    @staticmethod
+    def _cell_array(algo, field):
+        """Cell array of the algo output, None (not VTKNoneArray) when missing
+        or empty (e.g. slice outside of the data) so that the colormap keeps
+        its range"""
+        if not field:
+            return None
+        algo.Update()
+        array = algo.GetOutputDataObject(0).GetCellData().GetArray(field)
+        if array is None or array.GetNumberOfTuples() == 0:
+            return None
+        return array
 
-        return ds.cell_data[self.ctx.setup.volume.color_by]
+    def get_data_array(self):
+        return self._cell_array(self.volume, self.ctx.setup.volume.color_by)
+
+    def get_hslice_data_array(self):
+        return self._cell_array(self.horizontal_slice, self.ctx.setup.hslice.color_by)
+
+    def get_vslice_data_array(self):
+        return self._cell_array(self.slice_v_cutter, self.ctx.setup.vslice.color_by)
 
     def get_surface_data_array(self):
-        color_by = self.ctx.setup.surface.color_by
-        if not color_by or self.surface_reader is None:
+        if self.surface_reader is None:
             return None
-        self.surface.Update()
-        # None (not VTKNoneArray) when not loaded yet, colormap skips it
-        return self.surface.GetOutputDataObject(0).GetCellData().GetArray(color_by)
+        return self._cell_array(self.surface, self.ctx.setup.surface.color_by)
 
     def _setup_vtk(self):
         self._setup_render_window()
@@ -178,7 +178,7 @@ class SceneMixin:
             >> self._proj()
             >> self.slice_h_mapper
         )
-        self.colormap_config.register_mapper(self.slice_h_mapper)
+        self.hslice_colormap_config.register_mapper(self.slice_h_mapper)
 
         # VSlice
         self.slice_v_plane = vtkPlane(normal=(1, 0, 0))
@@ -204,7 +204,7 @@ class SceneMixin:
             >> self._proj()
             >> self.slice_v_mapper
         )
-        self.colormap_config.register_mapper(self.slice_v_mapper)
+        self.vslice_colormap_config.register_mapper(self.slice_v_mapper)
 
     def _add_find_data(self):
         self.find_data_calculator = vtkArrayCalculator(

@@ -109,6 +109,22 @@ class LayersMixin:
         self._update_histogram()
         self.view_handler.update()
 
+    def _on_hslice_color_by_change(self, color_by):
+        if color_by:
+            self.hslice_colormap_config.set_data_array(
+                color_by, self.get_hslice_data_array, "cell"
+            )
+        self._update_histogram()
+        self.view_handler.update()
+
+    def _on_vslice_color_by_change(self, color_by):
+        if color_by:
+            self.vslice_colormap_config.set_data_array(
+                color_by, self.get_vslice_data_array, "cell"
+            )
+        self._update_histogram()
+        self.view_handler.update()
+
     def _on_surface_color_by_change(self, color_by):
         if color_by and self.surface_reader is not None:
             self.surface_colormap_config.set_data_array(
@@ -157,6 +173,7 @@ class LayersMixin:
             0,
         )
         self.slice_v_plane.normal = (nx, ny, 0)
+        self.vslice_colormap_config.update_color_range()
         self._update_histogram()
         self.view_handler.update()
 

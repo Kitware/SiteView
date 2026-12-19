@@ -170,4 +170,4 @@ class E3SMAnalyser(TrameComponent):
     @property
     def colormaps(self):
         viz = self._analysis[VIZ3D]
-        return {"volume": viz.colormap_config, "surface": viz.surface_colormap_config}
+        return viz.colormap_configs

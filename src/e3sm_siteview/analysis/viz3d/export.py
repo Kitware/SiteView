@@ -11,14 +11,18 @@ from e3sm_siteview.analysis.viz3d.constants import EXPORT_SCALE, VIEW_THEMES
 class ExportMixin:
     def _export_scalar_bars(self):
         """Scalar bars of the colored layers, like the ones shown in the UI"""
-        active_viz = self.ctx.setup.active_viz
+        setup = self.ctx.setup
         bars = []
-        if "surface" in active_viz and self.ctx.setup.surface.color_by:
-            bars.append((self.surface_mapper, self.ctx.setup.surface.color_by))
-        if self.ctx.setup.volume.color_by and any(
-            v in active_viz for v in ("volume", "hslice", "vslice", "find_data")
+        if self.surface_actor.visibility and setup.surface.color_by:
+            bars.append((self.surface_mapper, setup.surface.color_by))
+        if setup.volume.color_by and (
+            self.volume_actor.visibility or self.find_data_actor.visibility
         ):
-            bars.append((self.volume_mapper, self.ctx.setup.volume.color_by))
+            bars.append((self.volume_mapper, setup.volume.color_by))
+        if self.slice_h_actor.visibility and setup.hslice.color_by:
+            bars.append((self.slice_h_mapper, setup.hslice.color_by))
+        if self.slice_v_actor.visibility and setup.vslice.color_by:
+            bars.append((self.slice_v_mapper, setup.vslice.color_by))
 
         color = VIEW_THEMES["dark" if self.ctx.setup.dark else "light"]["lines"]
         actors = []
