@@ -12,19 +12,32 @@ class Controls(dataclass.Provider):
         self.instance = self.ctx.setup._id
 
 
-# (key, icon, title) of the 3D view layers/tools
-VIZ_LAYERS = [
-    ("cloud", "mdi-weather-cloudy", "Clouds"),
-    ("zscale", "mdi-arrow-expand-vertical", "Vertical scaling"),
-    ("surface", "mdi-layers-outline", "Surface"),
-    ("hslice", "mdi-altimeter", "Horizontal slice"),
-    ("vslice", "mdi-flip-horizontal", "Vertical slice"),
-    ("find_data", "mdi-magnify-scan", "Find data"),
-    ("histogram", "mdi-chart-histogram", "Histogram"),
-    ("column", "mdi-sort", "Column cropping"),
-    ("probes", "mdi-map-marker-plus", "Probes"),
+# (key, icon, title) of the 3D view layers/tools shown in the VizLayerRail,
+# by group (geometry, visualizations, data exploration)
+VIZ_LAYER_GROUPS = [
+    [
+        ("zscale", "mdi-arrow-expand-vertical", "Vertical scaling"),
+        ("column", "mdi-sort", "Column cropping"),
+    ],
+    [
+        ("surface", "mdi-layers-outline", "Surface"),
+        ("cloud", "mdi-weather-cloudy", "Clouds"),
+        ("hslice", "mdi-altimeter", "Horizontal slice"),
+        ("vslice", "mdi-flip-horizontal", "Vertical slice"),
+    ],
+    [
+        ("find_data", "mdi-magnify-scan", "Find data"),
+        ("probes", "mdi-map-marker-plus", "Probes"),
+    ],
 ]
-VIZ_LAYER_INFO = {key: (icon, title) for key, icon, title in VIZ_LAYERS}
+# Layers without a rail button (e.g. restored from a state file)
+HIDDEN_VIZ_LAYERS = [
+    ("histogram", "mdi-chart-histogram", "Histogram"),
+]
+VIZ_LAYERS = [layer for group in VIZ_LAYER_GROUPS for layer in group]
+VIZ_LAYER_INFO = {
+    key: (icon, title) for key, icon, title in VIZ_LAYERS + HIDDEN_VIZ_LAYERS
+}
 # Keyboard shortcut toggling each layer, in the VIZ_LAYERS order
 VIZ_LAYER_SHORTCUTS = dict(zip([k for k, *_ in VIZ_LAYERS], "1234567890", strict=False))
 
@@ -140,19 +153,20 @@ class VizLayerRail(v4.VCard):
                 click=f"{show} = !{show}",
             )
         with self, html.Div(v_show=show, classes="d-flex flex-column ga-1"):
-            v4.VDivider()
-            for key, icon, title in VIZ_LAYERS:
-                active = f"controls.active_viz.includes('{key}')"
-                shortcut = VIZ_LAYER_SHORTCUTS.get(key)
-                IconBtn(
-                    icon,
-                    f"{title} ({shortcut})" if shortcut else title,
-                    size="default",
-                    location="end",
-                    color=(f"{active} ? 'primary' : undefined",),
-                    variant=(f"{active} ? 'tonal' : 'text'",),
-                    click=toggle_layer(key),
-                )
+            for group in VIZ_LAYER_GROUPS:
+                v4.VDivider()
+                for key, icon, title in group:
+                    active = f"controls.active_viz.includes('{key}')"
+                    shortcut = VIZ_LAYER_SHORTCUTS.get(key)
+                    IconBtn(
+                        icon,
+                        f"{title} ({shortcut})" if shortcut else title,
+                        size="default",
+                        location="end",
+                        color=(f"{active} ? 'primary' : undefined",),
+                        variant=(f"{active} ? 'tonal' : 'text'",),
+                        click=toggle_layer(key),
+                    )
 
 
 class VizLayersPanel(html.Div):
@@ -174,7 +188,7 @@ class VizLayersPanel(html.Div):
             self.card = v4.VCard(
                 v_show=(
                     "controls.show_tools && controls.active_viz.some(v => "
-                    f"{[k for k, *_ in VIZ_LAYERS]}.includes(v))"
+                    f"{list(VIZ_LAYER_INFO)}.includes(v))"
                 ),
                 classes="sv-float sv-layers overflow-y-auto",
                 style="pointer-events:auto;max-height:100%;",

@@ -102,7 +102,7 @@ Key            Action
 ``Space``      Play / pause the time animation
 ``←`` / ``→``  Previous / next time step (hold to keep stepping)
 ``R``          Reset the camera
-``1`` - ``9``  Toggle the 3D view layers, in the order of the left toolbar
+``1`` - ``8``  Toggle the 3D view layers, in the order of the left toolbar
 =============  ==============================================================
 
 Development setup

@@ -240,15 +240,15 @@ class Viz3D(
                     )
 
                 with controls.Controls(), controls.VizLayersPanel().card:
-                    controls.Cloud()
                     controls.ZScale()
+                    controls.CropColumn()
                     controls.Surface()
+                    controls.Cloud()
                     controls.HorizontalSlice()
                     controls.VerticalSlice()
                     controls.FindData()
-                    controls.Histogram()
-                    controls.CropColumn()
                     controls.Probes()
+                    controls.Histogram()
 
                 with (
                     controls.Controls(),
