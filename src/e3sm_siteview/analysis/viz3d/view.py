@@ -40,7 +40,6 @@ class Viz3D(
         self._subscriptions = []
 
         self.columns = column_reader
-        self.colormap_config = ColormapConfig(self.server, preset="Viridis")
         self.hslice_colormap_config = ColormapConfig(self.server, preset="Viridis")
         self.vslice_colormap_config = ColormapConfig(self.server, preset="Viridis")
         self.cloud_colormap_ids = CloudColormaps(self.server)
@@ -76,9 +75,8 @@ class Viz3D(
 
     @property
     def layer_colormap_configs(self):
-        """Colormap of each fixed colored layer (find data uses the volume one)"""
+        """Colormap of each fixed colored layer"""
         return {
-            "volume": self.colormap_config,
             "hslice": self.hslice_colormap_config,
             "vslice": self.vslice_colormap_config,
             "surface": self.surface_colormap_config,
@@ -107,12 +105,6 @@ class Viz3D(
         self._subscriptions.append(obj.watch(watch, callback, eager=eager, sync=sync))
 
     def bind_reactivity(self):
-        self._subscribe(
-            self.ctx.setup.volume,
-            ["color_by"],
-            self._on_volume_color_by_change,
-            eager=True,
-        )
         self._subscribe(
             self.ctx.setup.hslice,
             ["color_by"],
@@ -203,13 +195,6 @@ class Viz3D(
         )
         for colormap_config in self.layer_colormap_configs.values():
             self._subscribe(colormap_config, ["mapper_change"], self._need_render)
-        self._subscribe(
-            self.colormap_config,
-            ["mapper_change"],
-            self._sync_chart_colormap,
-            eager=True,
-        )
-        self.ctrl.update_color_range.add(self.colormap_config.update_color_range)
         self.ctrl.update_color_range.add(self.hslice_colormap_config.update_color_range)
         self.ctrl.update_color_range.add(self.vslice_colormap_config.update_color_range)
         self.ctrl.update_color_range.add(self._update_cloud_color_range)
@@ -258,7 +243,6 @@ class Viz3D(
                     controls.Cloud()
                     controls.ZScale()
                     controls.Surface()
-                    controls.Volume()
                     controls.HorizontalSlice()
                     controls.VerticalSlice()
                     controls.FindData()
@@ -269,7 +253,6 @@ class Viz3D(
                 with (
                     controls.Controls(),
                     controls.BottomCenterFloatControls(),
-                    self.colormap_config.provide_as("colormap"),
                     self.hslice_colormap_config.provide_as("hslice_colormap"),
                     self.vslice_colormap_config.provide_as("vslice_colormap"),
                     self.cloud_colormap_ids.provide_as("cloud_colormaps"),
@@ -281,17 +264,6 @@ class Viz3D(
                         v_if=(
                             "controls.active_viz.includes('surface')"
                             " && controls.surface.color_by"
-                        ),
-                    )
-                    controls.TitledScalarBar(
-                        "colormap",
-                        "controls.volume.color_by",
-                        v_if=(
-                            "controls.volume.color_by && ("
-                            "controls.active_viz.includes('find_data')"
-                            " || (controls.active_viz.includes('volume')"
-                            " && !['hslice', 'vslice', 'cloud']"
-                            ".some(v => controls.active_viz.includes(v))))"
                         ),
                     )
                     controls.TitledScalarBar(

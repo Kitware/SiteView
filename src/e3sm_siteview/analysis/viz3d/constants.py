@@ -43,6 +43,7 @@ LINE_CHART_COLORS = [
 
 # Find data: cells where the formula evaluates to true (1)
 FIND_DATA_ARRAY = "__find_data__"
+FIND_DATA_COLOR = (1.0, 0.55, 0.0)
 
 # Probe: max mouse motion (pixels) between press and release to be a click
 CLICK_TOLERANCE = 3

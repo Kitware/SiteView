@@ -11,7 +11,7 @@ Features
 ----------------------------------------
 
 * **Guided setup**: pick the site (from the ARM user facilities or any latitude/longitude), the radius of the region of interest and the fields to load.
-* **3D view** of the selected columns with toggleable layers: clouds, vertical scaling, surface, volume, horizontal and vertical slices, find data, histogram, column cropping and probes. The view can be saved as an image.
+* **3D view** of the selected columns with toggleable layers: clouds, vertical scaling, surface, horizontal and vertical slices, find data, histogram, column cropping and probes. The view can be saved as an image.
 * **Column heatmap** showing a field over vertical levels and time for a given column.
 * **Cell time charts** comparing one or more fields across several columns over time.
 * Heatmaps and charts can be downloaded.
@@ -103,7 +103,6 @@ Key            Action
 ``←`` / ``→``  Previous / next time step (hold to keep stepping)
 ``R``          Reset the camera
 ``1`` - ``9``  Toggle the 3D view layers, in the order of the left toolbar
-``0``          Toggle the 10th layer (Probes)
 =============  ==============================================================
 
 Development setup

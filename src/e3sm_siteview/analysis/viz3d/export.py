@@ -15,10 +15,6 @@ class ExportMixin:
         bars = []
         if self.surface_actor.visibility and setup.surface.color_by:
             bars.append((self.surface_mapper, setup.surface.color_by))
-        if setup.volume.color_by and (
-            self.volume_actor.visibility or self.find_data_actor.visibility
-        ):
-            bars.append((self.volume_mapper, setup.volume.color_by))
         if self.slice_h_actor.visibility and setup.hslice.color_by:
             bars.append((self.slice_h_mapper, setup.hslice.color_by))
         if self.slice_v_actor.visibility and setup.vslice.color_by:

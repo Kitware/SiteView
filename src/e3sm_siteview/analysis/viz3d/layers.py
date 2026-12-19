@@ -14,27 +14,6 @@ from e3sm_siteview.analysis.viz3d.constants import (
 
 
 class LayersMixin:
-    def _sync_chart_colormap(self, *_):
-        lut = self.volume_mapper.GetLookupTable()
-        n_colors = lut.GetNumberOfTableValues() if lut else 0
-        if n_colors < 2:
-            return
-
-        colorscale = []
-        for i in range(n_colors):
-            r, g, b, _ = lut.GetTableValue(i)
-            colorscale.append(
-                [
-                    i / (n_colors - 1),
-                    f"rgb({round(r * 255)},{round(g * 255)},{round(b * 255)})",
-                ]
-            )
-
-        self.ctx.setup.surface_chart.colorscale = colorscale
-        self.ctx.setup.surface_chart.color_range = list(
-            self.colormap_config.color_range
-        )
-
     def _on_z_scale_change(self, zscale):
         for projection_filter in self._projections:
             projection_filter.SetAltitudeScale(zscale)
@@ -70,16 +49,11 @@ class LayersMixin:
         self.view_handler.update()
 
     def _on_visibility_change(self, active_viz):
-        has_volume = "volume" in active_viz
-        has_slice = "hslice" in active_viz or "vslice" in active_viz
         has_cloud = "cloud" in active_viz
         has_find = "find_data" in active_viz and self._find_data_valid
-        has_inside = has_slice or has_cloud or has_find
 
-        self.slice_h_actor.visibility = 0
-        self.slice_v_actor.visibility = 0
-        self.outline_actor.visibility = 0
-        self.volume_actor.visibility = 0
+        self.slice_h_actor.visibility = "hslice" in active_viz
+        self.slice_v_actor.visibility = "vslice" in active_viz
         for layer in self.cloud_layers.values():
             layer.actor.visibility = has_cloud and layer.valid
         self.find_data_actor.visibility = 1 if has_find else 0
@@ -89,25 +63,7 @@ class LayersMixin:
             self.probe.hover = False
             self.probe.menu = False
 
-        if has_volume:
-            self.volume_actor.visibility = 1
-            self.outline_actor.visibility = 0
-
-        if has_slice:
-            self.slice_h_actor.visibility = "hslice" in active_viz
-            self.slice_v_actor.visibility = "vslice" in active_viz
-
-        if has_inside:
-            self.outline_actor.visibility = has_volume
-            self.volume_actor.visibility = 0
-
         self.ctrl.update_color_range.enable_empty()()
-        self._update_histogram()
-        self.view_handler.update()
-
-    def _on_volume_color_by_change(self, color_by):
-        if color_by:
-            self.colormap_config.set_data_array(color_by, self.get_data_array, "cell")
         self._update_histogram()
         self.view_handler.update()
 
@@ -210,6 +166,7 @@ class LayersMixin:
             else:
                 layer.mapper.ScalarVisibilityOff()
 
+        self._update_histogram()
         self.view_handler.update()
 
     @staticmethod

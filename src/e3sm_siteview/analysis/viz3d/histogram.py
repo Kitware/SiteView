@@ -23,19 +23,20 @@ def snap_bound(values, mask, percentile, bound):
 class HistogramMixin:
     def _visible_data_array(self):
         """(field, cell array) of what is shown in the 3D view, each layer
-        being colored by its own field: find data, then the slices, then the
-        volume."""
+        being colored by its own field: the slices, then the first cloud."""
         setup = self.ctx.setup
         active_viz = setup.active_viz
-        if self.find_data_actor.visibility:
-            return setup.volume.color_by, self._cell_array(
-                self.find_data_threshold, setup.volume.color_by
-            )
         if "hslice" in active_viz:
             return setup.hslice.color_by, self.get_hslice_data_array()
         if "vslice" in active_viz:
             return setup.vslice.color_by, self.get_vslice_data_array()
-        return setup.volume.color_by, self.get_data_array()
+        if "cloud" in active_viz:
+            for entry, layer in self._sync_cloud_layers():
+                if layer.valid:
+                    return entry["field"], self._cell_array(
+                        layer.output, entry["field"]
+                    )
+        return "", None
 
     def _update_histogram(self, *_):
         histogram = self.ctx.setup.histogram

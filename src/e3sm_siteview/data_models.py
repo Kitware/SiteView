@@ -210,9 +210,6 @@ class DrappedChart(dataclass.StateDataModel):
     column = dataclass.Sync(int, 0)
     extra_fields = dataclass.Sync(list[str], list)
     results = dataclass.Sync(list, list)
-    # Mirror of the 3D view colormap (plotly colorscale + [min, max])
-    colorscale = dataclass.Sync(list, list)
-    color_range = dataclass.Sync(list, list)
 
 
 class CellTimeCharts(dataclass.StateDataModel):
@@ -235,7 +232,6 @@ SETTINGS = (
 CONTROLS_SETTINGS = {
     "cloud": ("show", "layers"),
     "surface": ("show", "color_by"),
-    "volume": ("show", "color_by"),
     "vslice": ("show", "color_by", "orientation", "edges"),
     "hslice": ("show", "color_by", "altitude", "edges"),
     "find_data": ("show", "formula"),
@@ -277,10 +273,9 @@ class GlobalParameters(dataclass.StateDataModel):
     camera_focus = dataclass.Sync(str, "data")  # data, earth
     show_tools = dataclass.Sync(bool, True)  # floating tools over the 3D view
 
-    active_viz = dataclass.Sync(list[str], ["volume"])
+    active_viz = dataclass.Sync(list[str], ["cloud"])
     cloud = dataclass.Sync(CloudControls, has_dataclass=True)
     surface = dataclass.Sync(ColorByControls, has_dataclass=True)
-    volume = dataclass.Sync(ColorByControls, has_dataclass=True)
     vslice = dataclass.Sync(VSliceControls, has_dataclass=True)
     hslice = dataclass.Sync(HSliceControls, has_dataclass=True)
     find_data = dataclass.Sync(FindDataControls, has_dataclass=True)
@@ -306,7 +301,6 @@ class GlobalParameters(dataclass.StateDataModel):
         super().__init__(server, **defaults)
         self.cloud = CloudControls(server)
         self.surface = ColorByControls(server)
-        self.volume = ColorByControls(server)
         self.vslice = VSliceControls(server)
         self.hslice = HSliceControls(server)
         self.find_data = FindDataControls(server)
@@ -340,11 +334,6 @@ class GlobalParameters(dataclass.StateDataModel):
         self.locator.SetDataSet(loop.GetOutput())
         self.locator.BuildLocator()
 
-        # Bind volume color_by to surface chart
-        self.volume.watch(
-            ["color_by"], self.push_volume_color_by_to_surface_chart, sync=True
-        )
-
     @property
     def ctrl(self):
         return self.server.controller
@@ -352,9 +341,6 @@ class GlobalParameters(dataclass.StateDataModel):
     @property
     def ctx(self):
         return self.server.context
-
-    def push_volume_color_by_to_surface_chart(self, *_):
-        self.surface_chart.color_by = self.volume.color_by
 
     def get_settings(self):
         """User settings saved in the state files"""
@@ -366,6 +352,7 @@ class GlobalParameters(dataclass.StateDataModel):
 
     def set_settings(self, settings):
         """Apply get_settings() content, missing settings are left unchanged"""
+        settings = self._migrate_volume_settings(settings)
         self.update(**{k: v for k, v in settings.items() if k in SETTINGS})
         for name, fields in CONTROLS_SETTINGS.items():
             values = settings.get(name, {})
@@ -374,6 +361,14 @@ class GlobalParameters(dataclass.StateDataModel):
             getattr(self, name).update(
                 **{k: v for k, v in values.items() if k in fields}
             )
+
+    @staticmethod
+    def _migrate_volume_settings(settings):
+        """Volume layer of the state files prior to its removal"""
+        if "active_viz" not in settings:
+            return settings
+        active_viz = [v for v in settings["active_viz"] if v != "volume"]
+        return {**settings, "active_viz": active_viz}
 
     @staticmethod
     def _migrate_cloud_settings(values):
@@ -479,8 +474,8 @@ class GlobalParameters(dataclass.StateDataModel):
 
     @property
     def colored_3d_controls(self):
-        """Controls of the layers colored by their own 3D field"""
-        return (self.volume, self.hslice, self.vslice)
+        """Controls colored by their own 3D field (slices and heat map)"""
+        return (self.hslice, self.vslice, self.surface_chart)
 
     def add_cloud_layer(self):
         selected = [f.name for f in self.variables_3d if f.selected]

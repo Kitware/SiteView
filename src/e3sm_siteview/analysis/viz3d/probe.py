@@ -36,7 +36,15 @@ class ProbeMixin:
         elif actor is self.slice_v_actor:
             field, variables = setup.vslice.color_by, setup.variables_3d
         else:
-            field, variables = setup.volume.color_by, setup.variables_3d
+            field = next(
+                (
+                    entry["field"]
+                    for entry, layer in self._sync_cloud_layers()
+                    if layer.actor is actor
+                ),
+                "",
+            )
+            variables = setup.variables_3d
         array = self.probe_picker.GetDataSet().GetCellData().GetArray(field or "")
         if array is None:
             return ""

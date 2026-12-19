@@ -146,7 +146,7 @@ class CameraMixin:
         else:
             camera.focal_point = (xs, ys, zs)
             camera.OrthogonalizeViewUp()
-            self.renderer.ResetCamera(self.outline_actor.bounds)
+            self.renderer.ResetCamera(self.data_bounds())
 
         if self.view_handler:
             self.view_handler.update()

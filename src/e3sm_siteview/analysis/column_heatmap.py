@@ -301,15 +301,8 @@ class ColumnHeatMap(TrameComponent):
                         ),
                     ) as container:
                         container.add_child(
-                            '<trame-plotly :key="global.dark" :data="v.data.map((d) => ({ ...d,'
-                            # Use the 3D view colormap preset for every field
-                            " ...(global.surface_chart.colorscale.length"
-                            " ? { colorscale: global.surface_chart.colorscale } : {}),"
-                            # Only the field colored in the 3D view shares its color range
-                            " ...(v.field === global.volume.color_by && global.surface_chart.color_range.length === 2"
-                            " ? { zauto: false, zmin: global.surface_chart.color_range[0],"
-                            " zmax: global.surface_chart.color_range[1] } : {}),"
-                            ' }))" :layout="utils.e3sm.plotlyLayout(v.layout, global.dark)" :displayModeBar="false" :displaylogo="false" />'
+                            '<trame-plotly :key="global.dark" :data="v.data"'
+                            ' :layout="utils.e3sm.plotlyLayout(v.layout, global.dark)" :displayModeBar="false" :displaylogo="false" />'
                         )
                         v4.VBtn(
                             v_if="v.removable",

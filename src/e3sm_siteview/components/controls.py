@@ -17,7 +17,6 @@ VIZ_LAYERS = [
     ("cloud", "mdi-weather-cloudy", "Clouds"),
     ("zscale", "mdi-arrow-expand-vertical", "Vertical scaling"),
     ("surface", "mdi-layers-outline", "Surface"),
-    ("volume", "mdi-cube-outline", "Volume"),
     ("hslice", "mdi-altimeter", "Horizontal slice"),
     ("vslice", "mdi-flip-horizontal", "Vertical slice"),
     ("find_data", "mdi-magnify-scan", "Find data"),
@@ -516,11 +515,6 @@ class ColorBySection(LayerSection):
 class Surface(ColorBySection):
     def __init__(self):
         super().__init__("surface", "variables_2d")
-
-
-class Volume(ColorBySection):
-    def __init__(self):
-        super().__init__("volume", "variables_3d")
 
 
 def EdgeToggle(key):
