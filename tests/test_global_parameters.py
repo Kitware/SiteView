@@ -68,7 +68,7 @@ def test_load_fields_color_by(setup):
     q.selected = True
     ps.selected = True
     setup.load_fields()
-    assert setup.volume.color_by == "Q"
+    assert setup.surface_chart.color_by == "Q"
     assert setup.hslice.color_by == "Q"
     assert setup.vslice.color_by == "Q"
     assert setup.surface.color_by == "PS"
@@ -81,22 +81,22 @@ def test_load_fields_color_by(setup):
     # color_by keeps a still loaded field
     t.selected = True
     setup.load_fields()
-    assert setup.volume.color_by == "Q"
+    assert setup.surface_chart.color_by == "Q"
 
     # Each slice has its own color_by
     setup.hslice.color_by = "T"
-    assert setup.volume.color_by == "Q"
+    assert setup.surface_chart.color_by == "Q"
     assert setup.vslice.color_by == "Q"
     q.selected = False
     setup.load_fields()
-    assert setup.volume.color_by == "T"
+    assert setup.surface_chart.color_by == "T"
     assert setup.hslice.color_by == "T"
     assert setup.vslice.color_by == "T"
 
 
 def test_load_fields_without_selection(setup):
     setup.load_fields()
-    assert setup.volume.color_by == ""
+    assert setup.surface_chart.color_by == ""
     assert setup.hslice.color_by == ""
     assert setup.vslice.color_by == ""
     assert setup.surface.color_by == ""
@@ -143,7 +143,7 @@ def test_zscale_fit_range(setup):
 def test_settings_round_trip(setup):
     setup.time_index = 2
     setup.update(time_crop=True, time_range=[1, 2])
-    setup.active_viz = ["volume", "histogram"]
+    setup.active_viz = ["cloud", "histogram"]
     setup.histogram.update(range=(0.2, 1.0), snap_min=None)
     setup.column.altitude_range = (1, 3)
     setup.hslice.color_by = "Q"
@@ -223,3 +223,14 @@ def test_set_settings_cloud_threshold(setup):
             "color": False,
         }
     ]
+
+
+def test_set_settings_volume(setup):
+    # State file prior to the removal of the volume layer
+    setup.set_settings(
+        {
+            "active_viz": ["volume", "hslice"],
+            "volume": {"show": True, "color_by": "T"},
+        }
+    )
+    assert setup.active_viz == ["hslice"]

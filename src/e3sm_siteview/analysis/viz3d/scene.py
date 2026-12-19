@@ -11,12 +11,10 @@ from vtkmodules.vtkFiltersCore import (
     vtk3DLinearGridCrinkleExtractor,
     vtkAppendPolyData,
     vtkArrayCalculator,
-    vtkFeatureEdges,
     vtkPolyDataToUnstructuredGrid,
     vtkThreshold,
 )
 from vtkmodules.vtkFiltersGeneral import vtkCleanUnstructuredGrid
-from vtkmodules.vtkFiltersGeometry import vtkGeometryFilter
 from vtkmodules.vtkFiltersSources import (
     vtkConeSource,
     vtkCylinderSource,
@@ -47,6 +45,7 @@ from e3sm_siteview.analysis.viz3d.constants import (
     COLUMN_MARKER_AREA_FRACTION,
     COLUMN_MARKER_SPHERE_SCALE,
     FIND_DATA_ARRAY,
+    FIND_DATA_COLOR,
     SITE_MARKER_EARTH_RADIUS,
     SITE_MARKER_HEIGHT,
     SITE_MARKER_MIN_RADIUS,
@@ -85,9 +84,6 @@ class SceneMixin:
             return None
         return array
 
-    def get_data_array(self):
-        return self._cell_array(self.volume, self.ctx.setup.volume.color_by)
-
     def get_hslice_data_array(self):
         return self._cell_array(self.horizontal_slice, self.ctx.setup.hslice.color_by)
 
@@ -101,17 +97,16 @@ class SceneMixin:
 
     def _setup_vtk(self):
         self._setup_render_window()
-        self._add_volume()
-        self._add_outline()
+        self._add_data_bounds()
         self._add_slices()
         self._add_find_data()
         self._add_surface()
         self._add_level_cylinder()
         self._add_column_markers()
+        self._add_probe_picker()  # before the cloud layers, picked as well
         self._add_cloud()
         self._add_earth()
         self._add_orientation_marker()
-        self._add_probe_picker()
         self._reset_camera()
 
     def _setup_render_window(self):
@@ -133,34 +128,14 @@ class SceneMixin:
         self.interactor = renderWindowInteractor
         self.renderer = renderer
 
-    def _add_volume(self):
-        self.volume_mapper = vtkDataSetMapper()
-        self.volume_mapper.ScalarVisibilityOn()
-        self.volume_mapper.SetColorModeToMapScalars()
-        self.volume_mapper.SetScalarModeToUseCellFieldData()
-        self.volume_actor = vtkActor(
-            mapper=self.volume_mapper,
-            force_opaque=1,
-        )
-        self.renderer.AddActor(self.volume_actor)
-        self.clean_volume >> self._proj() >> self.volume_mapper
-        self.colormap_config.register_mapper(self.volume_mapper)
+    def _add_data_bounds(self):
+        # Projected columns, framed by the camera when focusing on the data
+        self.data_bounds_proj = self._proj()
+        self.clean_volume >> self.data_bounds_proj
 
-    def _add_outline(self):
-        self.outline_mapper = vtkDataSetMapper()
-        self.outline_mapper.ScalarVisibilityOff()
-        self.outline_actor = vtkActor(
-            mapper=self.outline_mapper,
-            force_opaque=1,
-        )
-        self.renderer.AddActor(self.outline_actor)
-        (
-            self.clean_volume
-            >> self._proj()
-            >> vtkGeometryFilter()
-            >> vtkFeatureEdges()
-            >> self.outline_mapper
-        )
+    def data_bounds(self):
+        self.data_bounds_proj.Update()
+        return self.data_bounds_proj.GetOutputDataObject(0).GetBounds()
 
     def _add_slices(self):
         # HSlice
@@ -219,16 +194,17 @@ class SceneMixin:
         )
         self.find_data_threshold.SetThresholdFunction(vtkThreshold.THRESHOLD_UPPER)
         self.find_data_threshold.SetUpperThreshold(0.5)
+        # Solid color wireframe of the found cells
         self.find_data_mapper = vtkDataSetMapper()
-        self.find_data_mapper.ScalarVisibilityOn()
-        self.find_data_mapper.SetColorModeToMapScalars()
-        self.find_data_mapper.SetScalarModeToUseCellFieldData()
+        self.find_data_mapper.ScalarVisibilityOff()
         self.find_data_actor = vtkActor(
             mapper=self.find_data_mapper,
             force_opaque=1,
             visibility=0,
         )
-        self.find_data_actor.property.edge_visibility = 1
+        self.find_data_actor.property.SetRepresentationToWireframe()
+        self.find_data_actor.property.color = FIND_DATA_COLOR
+        self.find_data_actor.property.lighting = 0
         self.renderer.AddActor(self.find_data_actor)
         (
             self.clean_volume
@@ -237,7 +213,6 @@ class SceneMixin:
             >> self._proj()
             >> self.find_data_mapper
         )
-        self.colormap_config.register_mapper(self.find_data_mapper)
 
     def _add_surface(self):
         self.surface_mapper = vtkDataSetMapper()
@@ -329,6 +304,7 @@ class SceneMixin:
         actor = vtkActor(mapper=mapper, visibility=0)
         self.cloud_input >> threshold >> output >> mapper
         self.renderer.AddActor(actor)
+        self.probe_picker.AddPickList(actor)
 
         colormap = self._cloud_colormaps.get(layer_id)
         if colormap is None:
@@ -356,6 +332,7 @@ class SceneMixin:
             if layer_id not in ids:
                 layer = self.cloud_layers.pop(layer_id)
                 self.renderer.RemoveActor(layer.actor)
+                self.probe_picker.DeletePickList(layer.actor)
                 layer.colormap.unregister_mapper(layer.mapper)
         layers = [(entry, self._cloud_layer(entry["id"])) for entry in entries]
         self.cloud_colormap_ids.ids = {
@@ -470,7 +447,6 @@ class SceneMixin:
         self.probe_picker = vtkCellPicker(tolerance=0.0005)
         self.probe_picker.PickFromListOn()
         for actor in (
-            self.volume_actor,
             self.slice_h_actor,
             self.slice_v_actor,
             self.find_data_actor,
