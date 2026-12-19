@@ -2,6 +2,48 @@
 
 <!-- version list -->
 
+## v1.5.0 (2026-12-19)
+
+### Bug Fixes
+
+- Remove duplicate sync for `color_by`
+  ([`c107860`](https://github.com/Kitware/SiteView/commit/c1078605a1d420c38e6fecc46b96b654bc250d8e))
+
+- **state**: Simplify colormap state. save active file in state
+  ([`367def2`](https://github.com/Kitware/SiteView/commit/367def2d48972a18be294e81ecf9efde919432b9))
+
+### Features
+
+- Add state files
+  ([`753e2c6`](https://github.com/Kitware/SiteView/commit/753e2c6072f13553d170d2cc8df8aa4598907ef2))
+
+- **analysis**: Add field relationships matrix
+  ([`5d32c27`](https://github.com/Kitware/SiteView/commit/5d32c27fd05332e600e64dabf9bcfcec7165d03f))
+
+- **ui**: Add time range cropping
+  ([`119e635`](https://github.com/Kitware/SiteView/commit/119e635a2f333882afc53e5da5a6af4a949fdc69))
+
+- **ui**: Group the 3D view layer toggles
+  ([`39cd3a0`](https://github.com/Kitware/SiteView/commit/39cd3a0c75649ead4949e46d434ec7158ec91b22))
+
+- **viz**: Color slices by their own field
+  ([`ea06f95`](https://github.com/Kitware/SiteView/commit/ea06f9530302da0dfde083ff6a4cdf5ba6836909))
+
+- **viz**: Independent cloud layers
+  ([`a82134a`](https://github.com/Kitware/SiteView/commit/a82134a411f5e78e03560f29b9aefb91bd813771))
+
+- **viz**: Remove volume layer, find data as wireframe
+  ([`8ef77e1`](https://github.com/Kitware/SiteView/commit/8ef77e1df25d2350b73c91859957228265547f91))
+
+### Refactoring
+
+- Clean up import_state()
+  ([`e2bdbaa`](https://github.com/Kitware/SiteView/commit/e2bdbaa4cff94858eba21fd30a8d3456b047483d))
+
+- Rename state_file to import_export_state
+  ([`7adc355`](https://github.com/Kitware/SiteView/commit/7adc355d9bc19952297bf1ed7f51c04c2a724558))
+
+
 ## v1.4.0 (2026-12-09)
 
 ### Bug Fixes
