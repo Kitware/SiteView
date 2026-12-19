@@ -10,7 +10,6 @@ from vtkmodules.vtkFiltersGeneral import vtkCleanUnstructuredGrid
 from e3sm_siteview.analysis import ANALYSIS_ID
 from e3sm_siteview.analysis.viz3d.camera import CameraMixin
 from e3sm_siteview.analysis.viz3d.export import ExportMixin
-from e3sm_siteview.analysis.viz3d.histogram import HistogramMixin
 from e3sm_siteview.analysis.viz3d.layers import LayersMixin
 from e3sm_siteview.analysis.viz3d.probe import ProbeMixin
 from e3sm_siteview.analysis.viz3d.scene import SceneMixin
@@ -23,7 +22,6 @@ class Viz3D(
     SceneMixin,
     CameraMixin,
     LayersMixin,
-    HistogramMixin,
     ProbeMixin,
     ExportMixin,
     TrameComponent,
@@ -33,9 +31,6 @@ class Viz3D(
         self._analysis_id = next(ANALYSIS_ID)
         self.view_handler = None
         self._find_data_valid = False
-        self._histogram_key = None
-        self._histogram_data_key = None
-        self._histogram_snap_key = None
         self._projections = []
         self._subscriptions = []
 
@@ -95,7 +90,6 @@ class Viz3D(
 
     def refresh_data(self):
         self._on_surface_color_by_change(self.ctx.setup.surface.color_by)
-        self._update_histogram()
         self._need_render()
 
     def _need_render(self, *_):
@@ -188,10 +182,15 @@ class Viz3D(
             eager=True,
         )
         self._subscribe(
-            self.ctx.setup.histogram,
-            ["range", "snap_min", "snap_max"],
-            self._update_histogram,
+            self.ctx.setup.field_matrix,
+            ["selection"],
+            self._on_field_matrix_selection_change,
             eager=True,
+        )
+        self._subscribe(
+            self.ctx.setup,
+            ["active_analysis"],
+            self._on_field_matrix_selection_change,
         )
         for colormap_config in self.layer_colormap_configs.values():
             self._subscribe(colormap_config, ["mapper_change"], self._need_render)
@@ -248,7 +247,6 @@ class Viz3D(
                     controls.VerticalSlice()
                     controls.FindData()
                     controls.Probes()
-                    controls.Histogram()
 
                 with (
                     controls.Controls(),

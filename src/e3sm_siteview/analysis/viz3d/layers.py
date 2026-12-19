@@ -6,6 +6,7 @@ from trame.decorators import controller
 from vtkmodules.vtkCommonDataModel import vtkDataObject
 from vtkmodules.vtkFiltersCore import vtkThreshold
 
+from e3sm_siteview.analysis.field_matrix import NAME as FIELD_MATRIX
 from e3sm_siteview.analysis.viz3d.constants import (
     FIND_DATA_ARRAY,
     HEATMAP_COLUMN_COLOR,
@@ -64,7 +65,6 @@ class LayersMixin:
             self.probe.menu = False
 
         self.ctrl.update_color_range.enable_empty()()
-        self._update_histogram()
         self.view_handler.update()
 
     def _on_hslice_color_by_change(self, color_by):
@@ -72,7 +72,6 @@ class LayersMixin:
             self.hslice_colormap_config.set_data_array(
                 color_by, self.get_hslice_data_array, "cell"
             )
-        self._update_histogram()
         self.view_handler.update()
 
     def _on_vslice_color_by_change(self, color_by):
@@ -80,7 +79,6 @@ class LayersMixin:
             self.vslice_colormap_config.set_data_array(
                 color_by, self.get_vslice_data_array, "cell"
             )
-        self._update_histogram()
         self.view_handler.update()
 
     def _on_surface_color_by_change(self, color_by):
@@ -104,13 +102,11 @@ class LayersMixin:
             self.ctx.setup.hslice.altitude, altitude_range[1]
         )
         self.ctrl.update_color_range()
-        self._update_histogram()
         self.view_handler.update()
 
     def _on_column_slice_change(self, level):
         self.horizontal_slice.SetLevelRange(level, level)
         self.ctrl.update_color_range.enable_empty()()
-        self._update_histogram()
         self.view_handler.update()
 
     def _on_hslice_edges_change(self, edges):
@@ -132,7 +128,6 @@ class LayersMixin:
         )
         self.slice_v_plane.normal = (nx, ny, 0)
         self.vslice_colormap_config.update_color_range()
-        self._update_histogram()
         self.view_handler.update()
 
     def _on_cloud_change(self, *_):
@@ -166,7 +161,6 @@ class LayersMixin:
             else:
                 layer.mapper.ScalarVisibilityOff()
 
-        self._update_histogram()
         self.view_handler.update()
 
     @staticmethod
@@ -205,6 +199,15 @@ class LayersMixin:
     def _update_cloud_color_range(self):
         for _, layer in self._colored_cloud_layers():
             layer.colormap.update_color_range()
+
+    def _on_field_matrix_selection_change(self, *_):
+        """Highlight the cells selected in the field relationships matrix"""
+        selection = self.ctx.setup.field_matrix.selection
+        self.field_selection.SetSelection(selection)
+        self.field_selection_actor.visibility = bool(
+            selection and FIELD_MATRIX in self.ctx.setup.active_analysis
+        )
+        self.view_handler.update()
 
     @controller.add("apply_find_data")
     def _apply_find_data(self):

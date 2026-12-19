@@ -36,6 +36,10 @@ from vtkmodules.vtkRenderingCore import (
     vtkTexture,
 )
 
+from e3sm_siteview.analysis.field_matrix.selection import (
+    SELECTION_ARRAY,
+    SelectionMask,
+)
 from e3sm_siteview.analysis.viz3d.camera import (
     CAMERA,
     create_north_up_interactor_style,
@@ -100,6 +104,7 @@ class SceneMixin:
         self._add_data_bounds()
         self._add_slices()
         self._add_find_data()
+        self._add_field_selection()
         self._add_surface()
         self._add_level_cylinder()
         self._add_column_markers()
@@ -212,6 +217,34 @@ class SceneMixin:
             >> self.find_data_threshold
             >> self._proj()
             >> self.find_data_mapper
+        )
+
+    def _add_field_selection(self):
+        # Cells selected in the field relationships matrix, as find data
+        self.field_selection = SelectionMask()
+        threshold = vtkThreshold()
+        threshold.SetInputArrayToProcess(
+            0, 0, 0, vtkDataObject.FIELD_ASSOCIATION_CELLS, SELECTION_ARRAY
+        )
+        threshold.SetThresholdFunction(vtkThreshold.THRESHOLD_UPPER)
+        threshold.SetUpperThreshold(0.5)
+        mapper = vtkDataSetMapper()
+        mapper.ScalarVisibilityOff()
+        self.field_selection_actor = vtkActor(
+            mapper=mapper,
+            force_opaque=1,
+            visibility=0,
+        )
+        self.field_selection_actor.property.SetRepresentationToWireframe()
+        self.field_selection_actor.property.color = FIND_DATA_COLOR
+        self.field_selection_actor.property.lighting = 0
+        self.renderer.AddActor(self.field_selection_actor)
+        (
+            self.clean_volume
+            >> self.field_selection
+            >> threshold
+            >> self._proj()
+            >> mapper
         )
 
     def _add_surface(self):

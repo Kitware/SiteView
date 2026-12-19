@@ -3,8 +3,6 @@ from contextlib import suppress
 from trame.widgets import colormaps, dataclass, html
 from trame.widgets import vuetify4 as v4
 
-HISTOGRAM_SNAP_PERCENTILES = [1, *range(5, 100, 5)]
-
 
 class Controls(dataclass.Provider):
     def __init__(self):
@@ -30,14 +28,8 @@ VIZ_LAYER_GROUPS = [
         ("probes", "mdi-map-marker-plus", "Probes"),
     ],
 ]
-# Layers without a rail button (e.g. restored from a state file)
-HIDDEN_VIZ_LAYERS = [
-    ("histogram", "mdi-chart-histogram", "Histogram"),
-]
 VIZ_LAYERS = [layer for group in VIZ_LAYER_GROUPS for layer in group]
-VIZ_LAYER_INFO = {
-    key: (icon, title) for key, icon, title in VIZ_LAYERS + HIDDEN_VIZ_LAYERS
-}
+VIZ_LAYER_INFO = {key: (icon, title) for key, icon, title in VIZ_LAYERS}
 # Keyboard shortcut toggling each layer, in the VIZ_LAYERS order
 VIZ_LAYER_SHORTCUTS = dict(zip([k for k, *_ in VIZ_LAYERS], "1234567890", strict=False))
 
@@ -621,75 +613,6 @@ class FindData(LayerSection):
 
     def _apply_find_data(self):
         self.server.controller.apply_find_data()
-
-
-class Histogram(LayerSection):
-    def __init__(self):
-        super().__init__(
-            "histogram",
-            summary=(
-                "{{ controls.histogram.range[0].toPrecision(4) }}"
-                " &ndash; {{ controls.histogram.range[1].toPrecision(4) }}"
-            ),
-        )
-        with self.body as container:
-            container.classes = "d-flex flex-column px-3 pb-3"  # remove gap
-            container.add_child(
-                '<trame-plotly :key="controls.dark" v-if="controls.histogram.figure.data"'
-                ' :data="controls.histogram.figure.data"'
-                ' :layout="utils.e3sm.plotlyLayout(controls.histogram.figure.layout, controls.dark)"'
-                ' :displayModeBar="false" :displaylogo="false"'
-                ' style="height: 200px;" />'
-            )
-            v4.VRangeSlider(
-                model_value=("controls.histogram.range",),
-                min=("controls.histogram.data_range[0]",),
-                max=("controls.histogram.data_range[1]",),
-                step=0,
-                # A dragged bound is no longer snapped
-                update_modelValue=(
-                    "if ($event[0] !== controls.histogram.range[0]) "
-                    "controls.histogram.snap_min = null;"
-                    "if ($event[1] !== controls.histogram.range[1]) "
-                    "controls.histogram.snap_max = null;"
-                    "controls.histogram.range = $event;"
-                ),
-                **SLIDER_PROPS,
-            )
-            with html.Div(classes="d-flex align-center"):
-                self._snap_menu(0, "min", "max", lambda p: p)
-                v4.VSpacer()
-                self._snap_menu(1, "max", "min", lambda p: 100 - p)
-
-    def _snap_menu(self, idx, bound, other_bound, to_percentile):
-        snap = f"controls.histogram.snap_{bound}"
-        other = f"controls.histogram.snap_{other_bound}"
-        with v4.VMenu(location="top", max_height=300):
-            with v4.Template(v_slot_activator="{ props }"):
-                v4.VBtn(
-                    f"{{{{ controls.histogram.range[{idx}].toPrecision(4) }}}}",
-                    v_bind="props",
-                    size="small",
-                    variant="text",
-                    color=(f"{snap} ? 'primary' : undefined",),
-                    append_icon="mdi-menu-down",
-                    classes="text-none px-1",
-                )
-            with v4.VList(density="compact"):
-                v4.VListItem(
-                    title=f"Data {bound}",
-                    active=(f"{snap} === 0",),
-                    click=f"{snap} = 0",
-                )
-                for p in HISTOGRAM_SNAP_PERCENTILES:
-                    v4.VListItem(
-                        title=f"{to_percentile(p)}th percentile",
-                        subtitle=f"excluding data {bound}",
-                        active=(f"{snap} === {p}",),
-                        # Prevent crossing the other snapped bound
-                        disabled=(f"{other} > 0 && {p} >= 100 - {other}",),
-                        click=f"{snap} = {p}",
-                    )
 
 
 class CropColumn(LayerSection):

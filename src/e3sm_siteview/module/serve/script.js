@@ -2,6 +2,15 @@
 // don't look like a layout change to trame-plotly.
 const DARK_LAYOUTS = new WeakMap();
 
+// Style every cartesian axis of the layout (xaxis, yaxis2, ...)
+function styleAxes(layout, style) {
+  const axes = { xaxis: style(layout.xaxis), yaxis: style(layout.yaxis) };
+  for (const [key, value] of Object.entries(layout)) {
+    if (/^[xy]axis\d+$/.test(key)) axes[key] = style(value);
+  }
+  return axes;
+}
+
 function darkLayout(layout) {
   const axis = (a) => ({
     ...a,
@@ -14,8 +23,7 @@ function darkLayout(layout) {
     paper_bgcolor: "rgba(0, 0, 0, 0)",
     plot_bgcolor: "rgba(0, 0, 0, 0)",
     font: { ...layout.font, color: "rgba(255, 255, 255, 0.87)" },
-    xaxis: axis(layout.xaxis),
-    yaxis: axis(layout.yaxis),
+    ...styleAxes(layout, axis),
   };
 }
 
@@ -32,8 +40,7 @@ function exportLayout(layout) {
     paper_bgcolor: "white",
     plot_bgcolor: "white",
     font: { ...layout.font, color: "#444" },
-    xaxis: axis(layout.xaxis),
-    yaxis: axis(layout.yaxis),
+    ...styleAxes(layout, axis),
   };
 }
 

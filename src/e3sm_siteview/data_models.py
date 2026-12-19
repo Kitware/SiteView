@@ -15,6 +15,16 @@ from e3sm_siteview.constants import FIELDS_METADATA, ZSCALE_MAX
 
 logger = logging.getLogger(__name__)
 
+# Fields of the field relationships matrix when none were chosen yet
+FIELD_MATRIX_DEFAULT_FIELDS = 3
+
+
+def selection_fields(selection):
+    """Fields used by a field matrix selection"""
+    if not selection:
+        return []
+    return [f for f in (selection.get("x"), selection.get("y")) if f]
+
 
 def normalize_lon(lon):
     return (float(lon) + 180) % 360 - 180
@@ -138,18 +148,18 @@ class FindDataControls(dataclass.StateDataModel):
         self.error = ""
 
 
-class HistogramControls(dataclass.StateDataModel):
-    show = dataclass.Sync(bool, True)
-    data_range = dataclass.Sync(
-        tuple[float, float], (0, 1), type_checking=dataclass.TypeValidation.SKIP
-    )
-    range = dataclass.Sync(
-        tuple[float, float], (0, 1), type_checking=dataclass.TypeValidation.SKIP
-    )
-    # Percentile (0 => data bound) used to snap each bound of the range while
-    # excluding the extreme value. None when the bound is user defined.
-    snap_min = dataclass.Sync(float, 0, type_checking=dataclass.TypeValidation.SKIP)
-    snap_max = dataclass.Sync(float, 0, type_checking=dataclass.TypeValidation.SKIP)
+class FieldMatrixControls(dataclass.StateDataModel):
+    """Density matrix of the relationships between 3D fields"""
+
+    fields = dataclass.Sync(list[str], list)
+    bins = dataclass.Sync(int, 40)
+    log = dataclass.Sync(bool, True)  # log scale density
+    clip = dataclass.Sync(bool, False)  # axes excluding the extreme values
+    # Cells selected on a plot, highlighted in the 3D view (see
+    # analysis.field_matrix.selection), None when nothing is selected
+    selection = dataclass.Sync(dict, None, type_checking=dataclass.TypeValidation.SKIP)
+    n_cells = dataclass.Sync(int, 0)
+    n_selected = dataclass.Sync(int, 0)
     figure = dataclass.Sync(dict, dict)
 
 
@@ -235,12 +245,14 @@ CONTROLS_SETTINGS = {
     "vslice": ("show", "color_by", "orientation", "edges"),
     "hslice": ("show", "color_by", "altitude", "edges"),
     "find_data": ("show", "formula"),
-    "histogram": ("show", "range", "snap_min", "snap_max"),
     "column": ("show", "altitude_range"),
     "zscale": ("show", "scale", "scale_max"),
     "surface_chart": ("color_by", "column", "extra_fields"),
     "line_chart": ("fields", "columns"),
+    "field_matrix": ("fields", "bins", "log", "clip", "selection"),
 }
+# Layers of the state files that were removed since
+REMOVED_VIZ_LAYERS = ("volume", "histogram")
 
 
 class GlobalParameters(dataclass.StateDataModel):
@@ -279,13 +291,14 @@ class GlobalParameters(dataclass.StateDataModel):
     vslice = dataclass.Sync(VSliceControls, has_dataclass=True)
     hslice = dataclass.Sync(HSliceControls, has_dataclass=True)
     find_data = dataclass.Sync(FindDataControls, has_dataclass=True)
-    histogram = dataclass.Sync(HistogramControls, has_dataclass=True)
     column = dataclass.Sync(ColumnControls, has_dataclass=True)
     zscale = dataclass.Sync(ZScaleControls, has_dataclass=True)
     # Heatmap Chart controls
     surface_chart = dataclass.Sync(DrappedChart, has_dataclass=True)
     # Line chart controls
     line_chart = dataclass.Sync(CellTimeCharts, has_dataclass=True)
+    # Field relationships controls
+    field_matrix = dataclass.Sync(FieldMatrixControls, has_dataclass=True)
     # Analysis
     active_analysis = dataclass.Sync(list[str], ["viz"])
     available_analysis = dataclass.Sync(
@@ -294,6 +307,7 @@ class GlobalParameters(dataclass.StateDataModel):
             ("viz", "mdi-earth", "3D view"),
             ("columnHeatMap", "mdi-view-grid-compact", "Column heat map"),
             ("cellTimeChart", "mdi-chart-line", "Cell time chart"),
+            ("fieldMatrix", "mdi-chart-scatter-plot-hexbin", "Field relationships"),
         ],
     )
 
@@ -304,10 +318,10 @@ class GlobalParameters(dataclass.StateDataModel):
         self.vslice = VSliceControls(server)
         self.hslice = HSliceControls(server)
         self.find_data = FindDataControls(server)
-        self.histogram = HistogramControls(server)
         self.column = ColumnControls(server)
         self.surface_chart = DrappedChart(server)
         self.line_chart = CellTimeCharts(server)
+        self.field_matrix = FieldMatrixControls(server)
         self.zscale = ZScaleControls(server)
 
         self.ctrl.load_fields = self.load_fields
@@ -352,7 +366,7 @@ class GlobalParameters(dataclass.StateDataModel):
 
     def set_settings(self, settings):
         """Apply get_settings() content, missing settings are left unchanged"""
-        settings = self._migrate_volume_settings(settings)
+        settings = self._migrate_removed_layers(settings)
         self.update(**{k: v for k, v in settings.items() if k in SETTINGS})
         for name, fields in CONTROLS_SETTINGS.items():
             values = settings.get(name, {})
@@ -363,11 +377,11 @@ class GlobalParameters(dataclass.StateDataModel):
             )
 
     @staticmethod
-    def _migrate_volume_settings(settings):
-        """Volume layer of the state files prior to its removal"""
+    def _migrate_removed_layers(settings):
+        """Layers of the state files prior to their removal"""
         if "active_viz" not in settings:
             return settings
-        active_viz = [v for v in settings["active_viz"] if v != "volume"]
+        active_viz = [v for v in settings["active_viz"] if v not in REMOVED_VIZ_LAYERS]
         return {**settings, "active_viz": active_viz}
 
     @staticmethod
@@ -509,8 +523,18 @@ class GlobalParameters(dataclass.StateDataModel):
             if controls.color_by not in selected:
                 controls.color_by = selected[0] if selected else ""
 
-        # Clouds of loaded fields only
+        # Field relationships of loaded fields only, topped up to a few
         selected = [f.name for f in self.variables_3d if f.selected]
+        fields = [f for f in self.field_matrix.fields if f in selected]
+        extra = [f for f in selected if f not in fields]
+        n_extra = max(FIELD_MATRIX_DEFAULT_FIELDS - len(fields), 0)
+        self.field_matrix.fields = fields + extra[:n_extra]
+        if any(
+            f not in selected for f in selection_fields(self.field_matrix.selection)
+        ):
+            self.field_matrix.selection = None
+
+        # Clouds of loaded fields only
         default = selected[0] if selected else ""
         self.cloud.layers = [
             layer if layer["field"] in selected else {**layer, "field": default}
