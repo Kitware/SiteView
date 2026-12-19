@@ -143,8 +143,13 @@ def test_zscale_fit_range(setup):
 def test_settings_round_trip(setup):
     setup.time_index = 2
     setup.update(time_crop=True, time_range=[1, 2])
-    setup.active_viz = ["cloud", "histogram"]
-    setup.histogram.update(range=(0.2, 1.0), snap_min=None)
+    setup.active_viz = ["cloud", "find_data"]
+    setup.field_matrix.update(
+        fields=["T", "Q"],
+        bins=60,
+        log=False,
+        selection={"x": "T", "y": "Q", "range": {"x": [1, 2], "y": [3, 4]}},
+    )
     setup.column.altitude_range = (1, 3)
     setup.hslice.color_by = "Q"
     setup.line_chart.update(fields=["T", "PS"], columns=[5, 6])
@@ -154,7 +159,7 @@ def test_settings_round_trip(setup):
     setup.time_crop = False
     setup.time_index = 0
     setup.active_viz = []
-    setup.histogram.update(range=(0, 1), snap_min=0)
+    setup.field_matrix.update(fields=[], bins=40, log=True, selection=None)
     setup.column.altitude_range = (0, 3)
     setup.hslice.color_by = "T"
     setup.line_chart.update(fields=[], columns=[])
@@ -234,3 +239,32 @@ def test_set_settings_volume(setup):
         }
     )
     assert setup.active_viz == ["hslice"]
+
+
+def test_set_settings_histogram(setup):
+    # State file prior to the replacement of the histogram layer
+    setup.set_settings(
+        {
+            "active_viz": ["histogram", "cloud"],
+            "histogram": {"show": True, "range": [0, 1]},
+        }
+    )
+    assert setup.active_viz == ["cloud"]
+
+
+def test_load_fields_field_matrix(setup):
+    t, q = setup.variables_3d
+    # A few loaded fields by default
+    t.selected = True
+    q.selected = True
+    setup.load_fields()
+    assert setup.field_matrix.fields == ["T", "Q"]
+
+    # Fields no longer loaded are removed, with their selection
+    setup.field_matrix.update(
+        fields=["Q"], selection={"x": "T", "y": None, "range": {"x": [0, 1]}}
+    )
+    t.selected = False
+    setup.load_fields()
+    assert setup.field_matrix.fields == ["Q"]
+    assert setup.field_matrix.selection is None

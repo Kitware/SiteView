@@ -11,9 +11,10 @@ Features
 ----------------------------------------
 
 * **Guided setup**: pick the site (from the ARM user facilities or any latitude/longitude), the radius of the region of interest and the fields to load.
-* **3D view** of the selected columns with toggleable layers: clouds, vertical scaling, surface, horizontal and vertical slices, find data, histogram, column cropping and probes. The view can be saved as an image.
+* **3D view** of the selected columns with toggleable layers: clouds, vertical scaling, surface, horizontal and vertical slices, find data, column cropping and probes. The view can be saved as an image.
 * **Column heatmap** showing a field over vertical levels and time for a given column.
 * **Cell time charts** comparing one or more fields across several columns over time.
+* **Field relationships** matrix: each field histogram with the density of each pair of fields over the cells. Selecting a region of a plot highlights its cells in all the plots and in the 3D view.
 * Heatmaps and charts can be downloaded.
 * **Time animation** with play/pause and step controls across all the loaded files.
 * **State files** to save an analysis and restore it later.
