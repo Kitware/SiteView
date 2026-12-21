@@ -219,6 +219,11 @@ class DrappedChart(dataclass.StateDataModel):
     color_by = dataclass.Sync(str)
     column = dataclass.Sync(int, 0)
     extra_fields = dataclass.Sync(list[str], list)
+
+
+class ColumnHeatMaps(dataclass.StateDataModel):
+    """Heat maps of the DrappedChart fields, for one data file"""
+
     results = dataclass.Sync(list, list)
 
 

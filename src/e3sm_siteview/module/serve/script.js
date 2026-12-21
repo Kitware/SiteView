@@ -197,12 +197,16 @@ window.trame.utils.e3sm = {
     return `${txt} hPa`;
   },
   // Adapt a plotly layout to the app theme
-  // Download each plotly chart of a container as a png or svg file
-  async exportPlots(containerId, format) {
+  // Download each plotly chart of a container as a png or svg file,
+  // with the heat map colorbars when shown by scalar bars in the app
+  async exportPlots(containerId, format, colorbars) {
     const charts = document.querySelectorAll(`#${containerId} .js-plotly-plot`);
     for (const [index, chart] of charts.entries()) {
+      const data = chart.data.map((d) =>
+        colorbars && d.type === "heatmap" ? { ...d, showscale: true } : d,
+      );
       await window.Plotly.downloadImage(
-        { data: chart.data, layout: exportLayout(chart.layout) },
+        { data, layout: exportLayout(chart.layout) },
         {
           format,
           filename: exportName(chart.layout, index),
@@ -221,5 +225,24 @@ window.trame.utils.e3sm = {
       DARK_LAYOUTS.set(layout, themed);
     }
     return themed;
+  },
+  // Plotly layout with a dashed vertical line at x, the current time step
+  timeMarker(layout, x) {
+    const line = { color: "red", width: 1, dash: "dash" };
+    return {
+      ...layout,
+      shapes: [
+        {
+          type: "line",
+          xref: "x",
+          yref: "paper",
+          x0: x,
+          x1: x,
+          y0: 0,
+          y1: 1,
+          line,
+        },
+      ],
+    };
   },
 };

@@ -3,18 +3,50 @@ import json
 import numpy as np
 import plotly.graph_objects as go
 from trame.app import TrameComponent
+from trame.app.dataclass import Sync, watch
+from trame.dataclasses.colormaps import ColormapConfig
 from trame.ui.html import DivLayout
-from trame.widgets import html, plotly
+from trame.widgets import colormaps, dataclass, html, plotly
 from trame.widgets import vuetify4 as v4
 from trame_client.encoders.numpy import encode
 from vtkmodules.util import numpy_support
+from vtkmodules.vtkRenderingCore import vtkPolyDataMapper
 
 from e3sm_siteview.analysis import ANALYSIS_ID, register_analysis
 from e3sm_siteview.components.controls import ChartExportMenu, ChartHint
-from e3sm_siteview.data_models import time_dates
+from e3sm_siteview.data_models import ColumnHeatMaps, time_dates
 from e3sm_siteview.io import EAMColumnSource
 
 NAME = "columnHeatMap"
+
+
+class HeatmapColormap(ColormapConfig):
+    """Colormap of a heat map field, edited like the 3D view ones.
+
+    ColormapConfig colors VTK mappers: an off screen one holds its lookup
+    table, given to plotly as a colorscale.
+    """
+
+    colorscale = Sync(list, list)
+
+    def __init__(self, server):
+        self.values = None  # vtkDataArray of the heat map, for the data range
+        self.mapper = vtkPolyDataMapper()
+        super().__init__(
+            server,
+            mapper=self.mapper,
+            data_array_fn=lambda: self.values,
+            preset="Viridis",
+        )
+
+    @watch("mapper_change", sync=True)
+    def _on_mapper_change(self, _):
+        # sync: sent along with its color_range
+        rgba = numpy_support.vtk_to_numpy(self.mapper.GetLookupTable().GetTable())
+        self.colorscale = [
+            [i / (len(rgba) - 1), f"rgb({r},{g},{b})"]
+            for i, (r, g, b) in enumerate(rgba[:, :3])
+        ]
 
 
 class ColumnHeatMap(TrameComponent):
@@ -22,6 +54,8 @@ class ColumnHeatMap(TrameComponent):
         super().__init__(server)
         self._analysis_id = next(ANALYSIS_ID)
         self._subscriptions = []
+        self._colormaps = {}  # field => HeatmapColormap, kept when hidden
+        self.heatmaps = ColumnHeatMaps(server)
 
         self.columns = column_reader
         self.surface_reader = surface_reader
@@ -83,7 +117,7 @@ class ColumnHeatMap(TrameComponent):
                 fields.append(field)
 
         if not fields or col_id is None:
-            self.ctx.setup.surface_chart.results = []
+            self.heatmaps.results = []
             return
 
         col = self.single_column_reader
@@ -128,12 +162,19 @@ class ColumnHeatMap(TrameComponent):
 
         results = []
         for field in fields:
+            values = np.array(series[field]).T  # (level, time)
+            if field not in self._colormaps:
+                self._colormaps[field] = HeatmapColormap(self.server)
+            colormap = self._colormaps[field]
+            colormap.values = numpy_support.numpy_to_vtk(values.ravel(), deep=True)
+            colormap.update_color_range()
+
             fig = go.Figure(
                 data=go.Heatmap(
-                    z=np.array(series[field]).T,  # (level, time)
+                    z=values,
                     x=time_labels,
                     y=levels,
-                    colorscale="Viridis",
+                    showscale=False,  # colormaps.VerticalScalarBar instead
                     hovertemplate=(
                         f"time: %{{x}}<br>lev: %{{y}}<br>{field}: %{{z}}<extra></extra>"
                     ),
@@ -158,11 +199,12 @@ class ColumnHeatMap(TrameComponent):
                 {
                     "field": field,
                     "removable": field != primary,
+                    "colormap": colormap._id,
                     **encode(fig.to_plotly_json()),
                 }
             )
 
-        self.ctx.setup.surface_chart.results = results
+        self.heatmaps.results = results
 
     def add_field(self, field):
         extra_fields = self.ctx.setup.surface_chart.extra_fields
@@ -193,6 +235,7 @@ class ColumnHeatMap(TrameComponent):
         with DivLayout(self.server, self.name, classes="h-100") as self.ui:
             with (
                 self.ctx.setup.provide_as("global"),
+                self.heatmaps.provide_as("heatmaps"),
                 html.Div(
                     style="position:absolute;top:0;left:0;width:100%;height:100%;",
                     classes="d-flex flex-column",
@@ -263,7 +306,7 @@ class ColumnHeatMap(TrameComponent):
                             classes="rounded",
                             density="compact",
                         )
-                        ChartExportMenu(f"{self.name}_charts")
+                        ChartExportMenu(f"{self.name}_charts", colorbars=True)
 
                 with html.Div(
                     id=f"{self.name}_charts",
@@ -290,20 +333,36 @@ class ColumnHeatMap(TrameComponent):
                         action_if="!global.n_cols",
                     )
                     with v4.VCard(
-                        v_for="(v, i) in global.surface_chart.results",
+                        v_for="(v, i) in heatmaps.results",
                         key="v.field",
                         variant="flat",
                         rounded=0,
                         classes="position-relative pa-2",
                         style=(
-                            "`height: max(300px, 100% / ${global.surface_chart.results.length});`"
+                            "`height: max(300px, 100% / ${heatmaps.results.length});`"
                             " + (i > 0 ? 'border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));' : '')",
                         ),
-                    ) as container:
-                        container.add_child(
-                            '<trame-plotly :key="global.dark" :data="v.data"'
-                            ' :layout="utils.e3sm.plotlyLayout(v.layout, global.dark)" :displayModeBar="false" :displaylogo="false" />'
-                        )
+                    ):
+                        with (
+                            dataclass.Provider(
+                                name="colormap", instance=("v.colormap",)
+                            ),
+                            html.Div(classes="d-flex h-100"),
+                        ):
+                            html.Div(classes="flex-fill overflow-hidden").add_child(
+                                '<trame-plotly :key="global.dark"'
+                                ' :data="v.data.map((d) => ({ ...d, colorscale: colormap.colorscale,'
+                                ' zmin: colormap.color_range[0], zmax: colormap.color_range[1] }))"'
+                                ' :layout="utils.e3sm.timeMarker(utils.e3sm.plotlyLayout(v.layout, global.dark),'
+                                ' v.data[0].x[global.time_index - global.time_range[0]])"'
+                                ' :displayModeBar="false" :displaylogo="false" />'
+                            )
+                            # Along the plot area: top and bottom margins of the layout
+                            colormaps.VerticalScalarBar(
+                                "colormap",
+                                popup_location="start",
+                                style="height: auto; margin: 30px 0 60px;",
+                            )
                         v4.VBtn(
                             v_if="v.removable",
                             icon="mdi-close",

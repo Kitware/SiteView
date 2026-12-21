@@ -19,13 +19,6 @@ NAME = "cellTimeChart"
 COLORS = plotly.colors.qualitative.Plotly
 
 
-def min_max(array, min_value, max_value):
-    if min_value is None:
-        return float(array.min()), float(array.max())
-
-    return float(min(array.min(), min_value)), float(max(array.max(), max_value))
-
-
 class CellTimeChart(TrameComponent):
     def __init__(self, server, column_reader, surface_reader=None):
         super().__init__(server)
@@ -70,9 +63,7 @@ class CellTimeChart(TrameComponent):
             self.ctx.setup.line_chart, ["fields", "columns"], self._compute_line_plots
         )
         self._subscribe(self.ctx.setup.hslice, ["altitude"], self._compute_line_plots)
-        self._subscribe(
-            self.ctx.setup, ["time_index", "time_range"], self._compute_line_plots
-        )
+        self._subscribe(self.ctx.setup, ["time_range"], self._compute_line_plots)
 
     def unbind_reactivity(self):
         while self._subscriptions:
@@ -82,7 +73,6 @@ class CellTimeChart(TrameComponent):
         fields = self.ctx.setup.line_chart.fields
         col_ids = self.ctx.setup.line_chart.columns
         altitude_idx = self.ctx.setup.hslice.altitude
-        time_idx = self.ctx.setup.time_index
         start, end = self.ctx.setup.time_range
         self.ctx.setup.line_chart.results = []
 
@@ -135,35 +125,17 @@ class CellTimeChart(TrameComponent):
             if not cols:
                 continue
             fig = go.Figure()
-            y1 = None
-            y0 = None
             for idx, (col, values) in enumerate(cols.items()):
-                array = np.array(values)
                 fig.add_trace(
                     go.Scatter(
                         x=time_labels,
-                        y=array,
+                        y=np.array(values),
                         name=labels.get(col, str(col)),
                         mode="lines",
                         line={"color": COLORS[idx % len(COLORS)]},
                         hovertemplate=f"time: %{{x}}<br>{field}: %{{y}}",
                     )
                 )
-                y0, y1 = min_max(array, y0, y1)
-
-            # Add time vertical line
-            fig.add_shape(
-                type="line",
-                x0=time_labels[time_idx - start],
-                y0=y0,
-                x1=time_labels[time_idx - start],
-                y1=y1,
-                line={
-                    "width": 1,
-                    "dash": "dash",
-                    "color": "Red",
-                },
-            )
 
             fig.update_layout(
                 # title={"text": field},
@@ -278,7 +250,8 @@ class CellTimeChart(TrameComponent):
                         ),
                     ) as container:
                         container.add_child(
-                            '<trame-plotly :key="global.dark" :data="v.data" :layout="utils.e3sm.plotlyLayout(v.layout, global.dark)" :displayModeBar="false" :displaylogo="false" />'
+                            '<trame-plotly :key="global.dark" :data="v.data" :layout="utils.e3sm.timeMarker(utils.e3sm.plotlyLayout(v.layout, global.dark),'
+                            ' v.data[0].x[global.time_index - global.time_range[0]])" :displayModeBar="false" :displaylogo="false" />'
                         )
 
 

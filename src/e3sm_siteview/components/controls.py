@@ -71,8 +71,9 @@ def download_click(server, filename, mime_type, fn):
     return f"utils.download('{filename}', trigger('{trigger}'), '{mime_type}')"
 
 
-def ChartExportMenu(container_id):
-    """Menu exporting the plotly charts within ``container_id`` as images"""
+def ChartExportMenu(container_id, colorbars=False):
+    """Menu exporting the plotly charts within ``container_id`` as images,
+    with their heat map colorbars when ``colorbars`` (scalar bars in the app)"""
     with v4.VMenu(location="bottom end"):
         with v4.Template(v_slot_activator="{ props }"):
             v4.VBtn(
@@ -90,7 +91,7 @@ def ChartExportMenu(container_id):
                 v4.VListItem(
                     title=title,
                     subtitle=subtitle,
-                    click=f"utils.e3sm.exportPlots('{container_id}', '{fmt}')",
+                    click=f"utils.e3sm.exportPlots('{container_id}', '{fmt}', {'true' if colorbars else 'false'})",
                 )
 
 
